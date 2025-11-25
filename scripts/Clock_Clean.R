@@ -1,5 +1,5 @@
 ##################################### FILTERING  ###############################
-idat_dir <- "C:/Users/Noemi/Desktop/EPICLOCK/data/IDATs"  
+idat_dir <- "data"
 manifest_csv <- "C:/Users/Noemi/Desktop/EPICLOCK/data/Horvath_packages/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv"
 pkg_manifest_tgz <- "C:/Users/Noemi/Desktop/EPICLOCK/data/Horvath_packages/HorvathMammalMethylChip40manifest_0.2.2.tar.gz"  #foundation's package, not sure if I'll use it
 pkg_anno_tgz<- "C:/Users/Noemi/Desktop/EPICLOCK/data/Horvath_packages/HorvathMammalMethylChip40anno.test.unknown_0.2.2.tar.gz" #foundation's package, not sure if I'll use it
