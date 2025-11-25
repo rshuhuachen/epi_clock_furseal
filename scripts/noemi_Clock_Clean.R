@@ -1,4 +1,5 @@
 ##################################### FILTERING  ###############################
+
 idat_dir <- "data"
 manifest_csv <- "C:/Users/Noemi/Desktop/EPICLOCK/data/Horvath_packages/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv"
 pkg_manifest_tgz <- "C:/Users/Noemi/Desktop/EPICLOCK/data/Horvath_packages/HorvathMammalMethylChip40manifest_0.2.2.tar.gz"  #foundation's package, not sure if I'll use it
@@ -17,6 +18,20 @@ library(glmnet)
 library(ggplot2)
 
 out_dir <- "C:/Users/Noemi/Desktop/EPICLOCK/data/Epigenetic_clock_data"
+
+# load packages
+pacman::p_load(MammalMethylClock, sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2)
+devtools::install_github('ahaghani/EnsembleAge', ref='v0.99.1')
+
+# load data
+idat_dir <- "data/IDATs"  
+manifest_csv <- "data/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv"
+pkg_manifest_tgz <- "../MammalianMethylationConsortium/Manifests and R packages/Archived.Rpackages/HorvathMammalMethylChip40manifest_0.2.2.tar.gz"  #foundation's package, not sure if I'll use it
+pkg_anno_tgz <- "../MammalianMethylationConsortium/Manifests and R packages/Archived.Rpackages/HorvathMammalMethylChip40anno.test.unknown_0.2.2.tar.gz"  #foundation's package, not sure if I'll use it
+sample_meta<-readRDS("data/NormalizedData/samples.RDS")
+
+out_dir <- "output/noemi"
+
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 data.table::fwrite(as.data.table(sample_meta),
                    file = file.path(out_dir, "sample_meta.csv"))
@@ -43,7 +58,6 @@ beta_list <- lapply(prefixes, function(px) {
   cat("Normalizing:", basename(px), "...\n")
   normalize_one(px)
 })
-
 
 
 all_probes <- Reduce(union, lapply(beta_list, names))
@@ -78,6 +92,7 @@ range(pvals, na.rm = TRUE) # 0 1
 
 ## rename the columns of the beta matrix with Sample_IDs
 
+
 meta <- read.csv("C:/Users/Noemi/Desktop/EPICLOCK/data/Normalized_data/sample_metadata.csv")
 beta <- read.csv("C:/Users/Noemi/Desktop/EPICLOCK/data/Normalized_data/beta_values_sesame.csv",
                  check.names = FALSE)
@@ -85,22 +100,30 @@ beta <- read.csv("C:/Users/Noemi/Desktop/EPICLOCK/data/Normalized_data/beta_valu
 
 map <- setNames(meta$SID, meta$chippos)
 
+meta <- read.csv("output/noemi/sample_meta.csv")
+beta <- read.csv("output/noemi/beta_values_sesame.csv",
+                 check.names = FALSE)
+
+
+map <- setNames(meta$SID, meta$ExtBasename)
+
+
 columns <- colnames(beta)
 columns_new <- ifelse(columns %in% names(map), map[columns], columns)
 colnames(beta) <- columns_new
 
 # save
 write.csv(beta,
-          "C:/Users/Noemi/Desktop/EPICLOCK/data/Epigenetic_clock_data/beta_values_sesame_SID.csv",
+          "output/noemi/beta_values_sesame_SID.csv",
           row.names = FALSE)
 
 ##same with Pvalue matrix
 
-pvals <- read.csv("C:/Users/Noemi/Desktop/EPICLOCK/data/Epigenetic_clock_data/detection_pvalues_sesame.csv",
+pvals <- read.csv("output/noemi/detection_pvalues_sesame.csv",
                   check.names = FALSE)
 
 
-map <- setNames(meta$SID, meta$chippos)
+map <- setNames(meta$SID, meta$ExtBasename)
 
 columns <- colnames(pvals)
 columns_new <- ifelse(columns %in% names(map), map[columns], columns)
@@ -108,7 +131,7 @@ colnames(pvals) <- columns_new
 
 # save
 write.csv(pvals,
-          "C:/Users/Noemi/Desktop/EPICLOCK/data/Epigenetic_clock_data/detection_pvalues_sesame_SID.csv",
+          "output/noemi/detection_pvalues_sesame_SID.csv",
           row.names = FALSE)
 
 
@@ -116,7 +139,13 @@ write.csv(pvals,
 ## ====================== Keep probes that are in the Epiclock foundation's manifest ===============================
 
 ## For beta values...
-beta <- read.csv("C:/Users/Noemi/Desktop/EPICLOCK/data/Epigenetic_clock_data/beta_values_sesame_SID.csv", check.names = FALSE)
+beta <- read.csv("output/noemi/detection_pvalues_sesame_SID.csv",
+          row.names = FALSE)
+
+## ====================== Keep probes that are in the Epiclock foundation's manifest ===============================
+
+## For beta values...
+beta <- read.csv("output/noemi/beta_values_sesame_SID.csv", check.names = FALSE)
 manifest <- read.csv(manifest_csv, check.names = FALSE)
 common_probes <- intersect(beta$Probe_ID, manifest$Probe_ID)
 
@@ -257,7 +286,9 @@ print(outliers)
 
 #======== Add missing values from sample sheet to the metadata ============================
 
-ss <- read_excel("C:/Users/Noemi/Desktop/AFS_Epiclock_ET0594.xlsx")
+
+
+ss <- read_excel("data/AFS_Epiclock_ET0594.xlsx")
 ss <- ss %>% rename(SID = `Sample Name/ID`)
 
 sample_meta <- sample_meta %>%
@@ -371,7 +402,12 @@ r     <- cor(y_test, pred)
 mae   <- median(abs(pred - y_test))
 rmse  <- sqrt(mean((pred - y_test)^2))
 
+
 cat("r =", round(r,3), "| MAE =", round(mae,2), "years | RMSE =", round(rmse,2), "years\n") #r = 0.863 | MAE = 1.52 years | RMSE = 2.45 years
+
+cat("r =", round(r,3), "| MAE =", round(mae,2), "years | RMSE =", round(rmse,2), "years\n") 
+#r = 0.863 | MAE = 1.52 years | RMSE = 2.45 years
+#r = 0.857 | MAE = 1.03 years | RMSE = 2.52 years with alpha = 0.85
 
 ## Scatter plot
 plot(y_test, pred, pch=19,
@@ -495,8 +531,12 @@ cat("Selected CpGs:", nrow(clock_table), "\n") #36
 
 
 ##save
+
 write.csv(clock_table, "final_clock_coefficients.csv", row.names = FALSE)
 saveRDS(fit_final, "final_clock_model.rds")
+
+write.csv(clock_table, "output/noemi/final_clock_coefficients.csv", row.names = FALSE)
+saveRDS(fit_final, "output/noemi/final_clock_model.rds")
 
 
 
