@@ -43,43 +43,68 @@ meta <- meta %>% mutate(age_cat = case_when(
 
 table(meta$Project, meta$Sex, meta$age_cat)
 
-# inspect batch/chip/plate effects with a PCA and linear models
-# include as a covariate if needed
-# also inspect balance of batches across sexes and ages
-# OR: if batches are balanced, apply combat (sva) 
-
-### pre-selection ####
-# optional: pre-select CpGs by variance (e.g. only use most variable or age-associated probes)
-# this could be done with DMS, could also check for sex effects
+# it's unbalanced, so should perhaps correct for it (?) first investigate with PCA too
+# could apply combat (sva) to fix it (have to look into this)
 
 
+#### PCA to identify sample outliers and to look for batch effects (+ sex) ####
 
-### ====================================== PCA =================================================
-D <- beta_values_matched[, -1]                   
+# change dataframe to matrix (exluding probe names)
+D <- betas_filtered[, -1]                   
 D <- as.data.frame(lapply(D, as.numeric))       
 D <- as.matrix(D)
 
-## Remove not good probes
-keep_noNA <- colSums(is.na(D)) == 0              
-D <- D[, keep_noNA, drop = FALSE]
+# to conduct the PCA, we will only include probes that do not contain any NAs 
+# and those with variance > 0
 
-keep_var  <- apply(D, 2, var) > 0              
-D <- D[, keep_var, drop = FALSE]
+# only include probes with complete data
+keep_noNA <- rowSums(is.na(D)) == 0              
+D <- D[keep_noNA, drop = FALSE,]
 
-## 3) PCA
-pca <- prcomp(D, scale. = TRUE)                  
+# only keep those with variance > 0
+keep_var  <- apply(D, 1, var) > 0              
+D <- D[keep_var, drop = FALSE,]
+
+# the PCA will be conducted to identify outlier SAMPLES, therefore the
+# columns need to be the probes and the rows the sample IDs (i.e. transpose the matrix with t())
+pca <- prcomp(t(D), scale. = TRUE) 
+
+# plot PC1 and PC2
+ggplot() + geom_point(aes(x=pca$x[,1],y=pca$x[,2]), size = 3) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot
+
+# get eigenvalues and percentage explained
+pacman::p_load(factoextra)
+fviz_eig(pca)
+
 expl <- (pca$sdev^2 / sum(pca$sdev^2)) * 100
-cat("Explained variance: PC1 =", round(expl[1],1), "%; PC2 =", round(expl[2],1), "%\n") #Explained variance: PC1 = 97 %; PC2 = 1.1 %
+cat("Explained variance: PC1 =", round(expl[1],1), "%; PC2 =", 
+    round(expl[2],1), "%\n") # Explained variance: PC1 = 27.3 %; PC2 = 14.2 %
 
-## 4) Plot PC1 vs PC2 
-plot(pca$x[,1], pca$x[,2],
-     xlab = paste0("PC1 (", round(expl[1],1), "%)"),
-     ylab = paste0("PC2 (", round(expl[2],1), "%)"),
-     main = "",
-     pch = 19)
-text(pca$x[,1], pca$x[,2], labels = rownames(pca$x), pos = 3, cex = 0.7)
+# merge with metadata to colour
+pca_data <- (data.frame(PC1 = pca$x[,1],
+                        PC2 = pca$x[,2]))
+pca_data <- tibble::rownames_to_column(pca_data, var = "SID")
+pca_data <- left_join(pca_data, meta, by = "SID")
 
-## 5) Outlier 
+# plot by different things
+ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Sex), size = 3, ) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot_sex
+pca_plot_sex
+
+ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Project), size = 3) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot_batch
+pca_plot_batch
+
+ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Age), size = 3) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot_age
+pca_plot_age # pc2 already seems to capture age variance
+
+ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Concentration), size = 3) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot_conc
+pca_plot_conc
+
+# identify outliers - none
 scores <- pca$x[, 1:2]
 z <- scale(scores)           # standardize PC1 and PC2
 dist2d <- sqrt(rowSums(z^2))                      
@@ -89,13 +114,10 @@ outliers <- names(dist2d)[dist2d > thr]
 cat("Possible outliers (>3 SD on PC1–PC2):\n") #NULL
 print(outliers)
 
-### ================================== Hierarchical clustering =====================================
-
-beta_final <- beta_values_matched 
-
-
-# Numeric matrix Samples x CpG
-mat <- as.matrix(beta_final[, -1])
+#### Use hierarchical clustering to identify outliers ####
+mat <- betas_filtered[, -1]                   
+mat <- as.data.frame(lapply(mat, as.numeric))       
+mat <- as.matrix(mat)
 
 # distance = 1 - correlation
 dist_matrix <- as.dist(1 - cor(mat, use = "pairwise.complete.obs"))
@@ -115,7 +137,34 @@ main_cluster <- which.max(table(clusters))
 outliers <- names(clusters[clusters != main_cluster]) #0
 print(outliers)
 
+#### exploration with dss ####
+list_betas <- betas_long %>% group_split(Probe_ID)
 
-#======== Add missing values from sample sheet to the metadata ============================
+## load function that tests for age and sex effects
+### run the model in parallel per CpG site (list item)
+source("scripts/2b_function_modelpercpg.R")
+out_lmer_raw <- parallel::mclapply(list_betas, function_model_lmer, mc.cores=4) 
+out_lmer <- do.call(rbind.data.frame, out_lmer)
+out_lmer[,c(2:ncol(out_lmer))] <- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)
+
+save(out_lmer, file = "output/preprocess/lmer_out.RData")
+
+### make volcano plots
+out_lmer <- out_lmer %>% mutate(sig_age = case_when(age_pval < 0.05 ~ "sig", TRUE ~ "nonsig"),
+                                sig_sex = case_when(sex_pval < 0.05 ~ "sig", TRUE ~ "nonsig"),
+                                sig_inter = case_when(inter_pval < 0.05 ~ "sig", TRUE ~ "nonsig"))
+
+ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
+  geom_point(size=4, alpha=0.5, aes(col = as.factor(age_pval))) +
+  labs(x = expression("Beta for age"), y = "-log10(p-value)") +
+  scale_color_manual(values=c(clrs[5], clrs[17])) +
+  geom_hline(yintercept = -log10(0.05), col = "darkred", linetype = "dotted", linewidth = 1) +
+  geom_vline(xintercept = -0.1, col = "darkred", linetype = "dotted", linewidth = 1) +
+  geom_vline(xintercept = 0.1, col = "darkred", linetype = "dotted", linewidth = 1) +
+  theme(legend.position="none") -> volcano_change
+
+### pre-selection ####
+# optional: pre-select CpGs by variance (e.g. only use most variable or age-associated probes)
+# this could be done with DMS, could also check for sex effects
 
 

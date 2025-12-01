@@ -3,6 +3,7 @@
 .RData
 .Ruserdata
 
+*DS_Store
 data/Transfer.zip
 data/ResultsClock
 data/NormalizedData
