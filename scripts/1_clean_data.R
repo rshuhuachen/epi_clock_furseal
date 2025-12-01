@@ -8,14 +8,13 @@ source("scripts/theme_ggplot.R")
 
 ### 2: load meta data ####
 idat_dir <- "data/IDATs"  # prefix / directory for all IDAT files (unfiltered)
-manifest <- read.csv(file="data/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv") #downloaded from https://github.com/shorvath/MammalianMethylationConsortium/tree/main/Manifests%20and%20R%20packages/mammal40%20manifests
-allprobes <- read.csv(file="data/AllMammalMethyl_A1.sesame.csv")
+allprobes <- read.csv(file="data/chip/AllMammalMethyl_A1.sesame.csv")
 meta <- readRDS("data/NormalizedData/samples.RDS") #file from the epi foundation
 meta_lab <- readxl::read_excel("data/AFS_Epiclock_ET0594.xlsx") # our file
 
 # complete the metafile because some details were missing
 
-meta_lab <- meta_lab %>% rename(SID = `Sample Name/ID`)
+meta_lab <- meta_lab %>% dplyr::rename(SID = `Sample Name/ID`)
 meta <- meta %>% left_join(meta_lab, by = "SID", suffix = c("", ".correct")) %>%
   mutate(Age = case_when(is.na(Age) | Age == "" ~ Age.correct,
                          TRUE ~ Age),
@@ -60,12 +59,28 @@ meta <- left_join(meta, ids, by = "SID") %>% relocate("ID", .after = "SID")
 
 save(meta, file = "data/metadata_corrected.RData") 
 
+
+qc <- sesameQCtoDF(openSesame(idat_dir, prep="", func=sesameQC_calcStats))
+qcs <- openSesame(idat_dir, prep="", func=sesameQC_calcStats, funs="detection")
+qcs_df <- do.call(rbind, lapply(qcs, as.data.frame))
+
 ### 3: load idats and normalise data ####
 # the opensesame function is a wrapper of noob + nonlinear dye bias correction + pOOBAH masking
+betas_unmasked <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) 
 
-betas <- openSesame(idat_dir, func=getBetas, platform = "Mammal40", BPPARAM = BiocParallel::MulticoreParam(2))
-pvals <- openSesame(idat_dir, platform="Mammal40", prep="S", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
+pvals <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
+#this then uses the same filtering but returns the p-vals instead so we can do further QC
 
+# manually mask beta values with a p-value of > 0.0
+
+# check they are aligned 
+stopifnot(all(rownames(betas_unmasked) == rownames(pvals)))
+stopifnot(all(colnames(betas_unmasked) == colnames(pvals)))
+
+# replace beta values where p > 0.01 
+betas <- betas_unmasked
+betas[pvals > 0.01] <- NA
+ 
 # add metadata #
 
 ## rename the columns of the beta matrix with sample ID instead of the chip position
@@ -100,7 +115,7 @@ betas <- as.data.frame(betas)
 
 exclude_ids <- meta[,c("SID", "ID", "Age")] %>% group_by(ID) %>% slice_max(order_by = Age, n = 1) %>% ungroup() #include the oldest samples
 
-drop_ids <- meta$SID[meta$SID %!in% exclude_ids$SID]
+drop_ids <- meta$SID[meta$SID %!in% exclude_ids$SID] #"AGM16055" "AGM16006" "AGP07053" "AGM06119" "AGP96041" "AGM09002" "AGP07471" "AGP98003" "AGM03104"
 
 betas <- betas %>%
   select(-all_of(drop_ids))
@@ -132,22 +147,32 @@ load(file = "data/preprocessed/pvals_norepeat.RData")
 ## col: color channel used for that probe's measurement,
 ### could be green or red in Illumina Infinium 
 
+manifest <- read.csv(file="data/chip/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv") #downloaded from https://github.com/shorvath/MammalianMethylationConsortium/tree/main/Manifests%20and%20R%20packages/mammal40%20manifests
+
 betas <- tibble::rownames_to_column(betas, var = "Probe_ID")
 pvals <- tibble::rownames_to_column(pvals, var = "Probe_ID")
 
 betas_mani <- subset(betas, Probe_ID %in% manifest$Probe_ID)
 pvals_mani <- subset(pvals, Probe_ID %in% manifest$Probe_ID)
 
-#### b) align probes to refgenome ####
+#### b) align probes to refgenome TBD ####
 #https://github.com/shorvath/MammalianMethylationConsortium/blob/main/Annotations%2C%20Amin%20Haghani/Alignment%20codes%2C%20Amin%20Haghani.pdf
 
-pacman::p_load(tidyr, dplyr, BiocManager, parallel, QuasR, Rsamtools, ChIPseeker)
-refgenome <- "data/refgenome/arcgaz_anc_h1.fa"
+## DOESNT WORK YET
+#pacman::p_load(tidyr, dplyr, BiocManager, parallel, QuasR, Rsamtools, ChIPseeker)
+#refgenome <- "data/refgenome/arcgaz_anc_h1.fa"
 
 #system("samtools faidx data/refgenome/arcgaz_anc_h1.fa")
 
-manifest_probes <- read.csv("data/AllMammalMethyl_A1.sesame.csv")
-alignment <- qAlign(manifest, genome = refgenome, bisulfite = "undir", alignmentParameter = "-k 2 --strata --best -v 3")
+#manifest_probes <- read.csv("data/chip/AllMammalMethyl_A1.sesame.csv")
+#alignment <- qAlign(manifest, genome = refgenome, bisulfite = "undir", alignmentParameter = "-k 2 --strata --best -v 3")
+
+# remove probes that overlap SNPs (map against fur seal genome)
+# map probes to arcGaz genome and filter probes that do not map uniquely or to multiple loci
+# first get proves in fasta and ref genome in fasta, align with blat or bwa/bowtie
+
+# convert/filter with samtools — keep unique high identity matches 
+# produce a filtered probe list
 
 ### 6: pre-processing filtering ####
 # detection p-value < 0.01 (mask otherwise), 
@@ -164,86 +189,41 @@ pvals_mani <- pvals_mani %>% mutate(perc_failed = rowSums(across(c(2:ncol(pvals)
 
 pvals_probefilter <- subset(pvals_mani, perc_failed < 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k
 
+nrow(pvals_probefilter)
+
 #### exclude samples that have >30% failed probes ####
-pvals_manifest_t <- t(pvals_manifest[,-ncol(pvals_manifest)]) 
-colnames(pvals_manifest_t) <- pvals_manifest_t[1,]
-pvals_manifest_t <- as.data.frame(pvals_manifest_t[-1,])
+pvals_probefilter_t <- t(pvals_probefilter[,-ncol(pvals_probefilter)]) #transpose
+colnames(pvals_probefilter_t) <- pvals_probefilter_t[1,] #probe names as col names
+pvals_probefilter_t <- as.data.frame(pvals_probefilter_t[-1,])
 
-pvals_manifest_t[,c(1:ncol(pvals_manifest_t))] <- lapply(pvals_manifest_t[,c(1:ncol(pvals_manifest_t))], as.numeric)
+pvals_probefilter_t[,c(1:ncol(pvals_probefilter_t))] <- lapply(pvals_probefilter_t[,c(1:ncol(pvals_probefilter_t))], as.numeric) #all numbers are characters, make numeric
 
-pvals_manifest_t <- pvals_manifest_t %>% mutate(perc_failed = rowSums(across(c(1:ncol(pvals_manifest_t)), ~.x >= pthreshold)) / # first count the number of samples that are above 0.01 (failed)
-                                              rowSums(!is.na(across(c(1:ncol(pvals_manifest_t)))))*100) # divided by the total number of columns that are non na
+pvals_probefilter_t <- pvals_probefilter_t %>% mutate(perc_failed = rowSums(across(c(1:ncol(pvals_probefilter_t)), ~.x >= pthreshold)) / # first count the number of samples that are above 0.01 (failed)
+                                              rowSums(!is.na(across(c(1:ncol(pvals_probefilter_t)))))*100) # divided by the total number of columns that are non na
 
-pvals_samplefilter <- subset(pvals_manifest_t, perc_failed < 30) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k
+pvals_samplefilter <- subset(pvals_probefilter_t, perc_failed <= 30) # only keep samples with < 30% failed probes
+excluded_samples <- rownames(subset(pvals_probefilter_t, perc_failed > 30)) # only keep samples with < 30% failed probes
+#"AGM19045" "AGF94081" "AGP02098" "AGF94042"
 
+pvals_filtered <- t(pvals_samplefilter[,-c(ncol(pvals_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
+pvals_filtered <- tibble::rownames_to_column(as.data.frame(pvals_filtered), var = "Probe_ID")
 
-# Copy with "passed"/"failed"
-p_marked <- p_values
-p_marked[,-1] <- ifelse(p_values[,-1] > threshold, "failed", "passed")
+nrow(pvals_filtered) #24,551 probes
+ncol(pvals_filtered)-1 # 131 samples, minus probe_id
 
-#Percentage of failed probes per sample
-perc_failed <- colMeans(p_marked[,-1] == "failed") * 100
-summary(perc_failed)
+#### apply all filters to the betas ####
+betas_filtered <- betas_mani %>%
+  select(-all_of(excluded_samples))
 
-# Samples with more than 30% failed probes
-bad_samples <- names(perc_failed[perc_failed > 30])
+betas_filtered <- subset(betas_filtered, betas_filtered$Probe_ID %in% pvals_filtered$Probe_ID) # filter probes
 
-print(bad_samples) #"AGM19045" "AGM20042" "AGF94081" "AGF03028" "AGP11417" "AGP02098" "AGF96023" "AGF95006" "AGF94131" "AGF94042" "AGM20015" "AGM01199" "AGF95124" "AGF01028" "AGF94008" "AGM14015" "AGP00152" 
+ncol(betas_filtered) -1 #131 samples
+nrow(betas_filtered) #24,551 probes
 
-good_samples <- names(perc_failed[perc_failed <= 30])
-p_value_filtered <- p_marked[, c("Probe_ID", good_samples)]
+#### save ####
+save(betas_filtered, file = "data/preprocessed/betas_filtered.RData")
+save(pvals_filtered, file = "data/preprocessed/pvals_filtered.RData")
 
-p_values_matched <- p_values[
-  p_values$Probe_ID %in% p_value_filtered$Probe_ID,
-  c("Probe_ID", intersect(names(p_values), names(p_value_filtered)))
-]
-
-
-### ======================= Keep probes with Pvalue<0.05 in at least 95% of the samples ==================================
-suppressWarnings({
-  pvals_num <- as.data.frame(lapply(p_values_matched[,-1], as.numeric))
-})
-
-#Proportion of samples with p<0.05 per CpG
-prop_good <- rowMeans(pvals_num < 0.05, na.rm = TRUE)
-keep <- prop_good >= 0.95
-p_values_filtered_strict <- p_values_matched[keep, ]
-cat("Kept probes:", sum(keep), "out of", nrow(p_values_matched), "\n") #Kept probes: 30244 out of 37554
-
-### ================================== Apply all the filters to the betas ==============================
-
-common_cols <- intersect(names(beta_values), names(p_values_filtered_strict))
-common_cols <- c("Probe_ID", setdiff(common_cols, "Probe_ID"))
-
-beta_values_matched <- beta_values[
-  beta_values$Probe_ID %in% p_values_filtered_strict$Probe_ID,
-  common_cols
-]
-cat("Probes:", nrow(beta_values_matched),
-    "Samples:", ncol(beta_values_matched) - 1, "\n") #Probes: 30244 Samples: 127 
-
-
-### map probes against fur seal genome ####
-# remove probes that overlap SNPs (map against fur seal genome)
-# map probes to arcGaz genome and filter probes that do not map uniquely or to multiple loci
-# first get proves in fasta and ref genome in fasta, align with blat or bwa/bowtie
-
-# convert/filter with samtools — keep unique high identity matches 
-# produce a filtered probe list
-
-### normalization and transformations ####
-# noob + dye correction + pOOBAH masking
-# decide: beta (%meth) or M values (logit transform)
-
-### checks data ####
-# inspect batch/chip/plate effects with a PCA and linear models
-# include as a covariate if needed
-# also inspect balance of batches across sexes and ages
-# OR: if batches are balanced, apply combat (sva) 
-
-### pre-selection ####
-# optional: pre-select CpGs by variance (e.g. only use most variable or age-associated probes)
-# this could be done with DMS, could also check for sex effects
-
-# remove some individuals?
+load(file = "data/preprocessed/betas_filtered.RData")
+load(file = "data/preprocessed/pvals_filtered.RData")
 
