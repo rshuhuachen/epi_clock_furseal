@@ -1,3 +1,58 @@
+#### Here we will import the filtered data and inspect effects with PCAs and linear models 
+#### and model with DMS effects of sex and age
+
+### 1: load packages and data ####
+# packages
+pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4)
+
+# set theme
+source("scripts/theme_ggplot.R")
+
+# load filtered data
+
+load(file = "data/preprocessed/betas_filtered.RData")
+load(file = "data/preprocessed/pvals_filtered.RData")
+
+# metadata
+load(file = "data/metadata_corrected.RData") 
+
+### 2: Data checks ####
+
+# do manual: make a huge data frame that is long: one col for sample, one for probe, one for value (beta)
+betas_long <- betas_filtered %>%
+  pivot_longer(
+  cols = -Probe_ID,          # everything except the probe column
+  names_to = "SID",
+  values_to = "beta"
+)
+
+# merge with metadata
+betas_long <- left_join(betas_long, meta, by = "SID")
+betas_long <- betas_long %>% mutate(mval = log2(beta / (1 - beta)))
+
+### build linear model to look at batch effects
+
+summary(lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long)) # no effect
+
+table(meta$Project, meta$Sex)
+
+meta <- meta %>% mutate(age_cat = case_when(
+                        Age == 0 ~ "Pup",
+                        Age > 0 & Age < 6 ~ "Sub-adult", 
+                        Age >= 6 ~ "Adult"))
+
+table(meta$Project, meta$Sex, meta$age_cat)
+
+# inspect batch/chip/plate effects with a PCA and linear models
+# include as a covariate if needed
+# also inspect balance of batches across sexes and ages
+# OR: if batches are balanced, apply combat (sva) 
+
+### pre-selection ####
+# optional: pre-select CpGs by variance (e.g. only use most variable or age-associated probes)
+# this could be done with DMS, could also check for sex effects
+
+
 
 ### ====================================== PCA =================================================
 D <- beta_values_matched[, -1]                   
