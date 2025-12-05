@@ -59,7 +59,6 @@ meta <- left_join(meta, ids, by = "SID") %>% relocate("ID", .after = "SID")
 
 save(meta, file = "data/metadata_corrected.RData") 
 
-
 qc <- sesameQCtoDF(openSesame(idat_dir, prep="", func=sesameQC_calcStats))
 qcs <- openSesame(idat_dir, prep="", func=sesameQC_calcStats, funs="detection")
 qcs_df <- do.call(rbind, lapply(qcs, as.data.frame))
@@ -69,7 +68,6 @@ qcs_df <- do.call(rbind, lapply(qcs, as.data.frame))
 betas_unmasked <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) 
 
 pvals <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
-#this then uses the same filtering but returns the p-vals instead so we can do further QC
 
 # manually mask beta values with a p-value of > 0.0
 
@@ -182,48 +180,37 @@ pvals_mani <- subset(pvals, Probe_ID %in% manifest$Probe_ID)
 #### exclude probes that fail in >10% of samples ####
 
 # create a column that sums the number of samples that have failed (p > 0.01)
-pthreshold <- 0.01 # 0.05 is minimum, but 0.01 is more stringent
+# if a beta value has failed because of p-value or because of other reasons, it will be NA. this will be used to identify a 'failed' probe
 
-pvals_mani <- pvals_mani %>% mutate(perc_failed = rowSums(across(c(2:ncol(pvals)), ~.x >= pthreshold)) / # first count the number of samples that are above 0.01 (failed)
-                                            rowSums(!is.na(across(c(2:ncol(pvals)))))*100) # divided by the total number of columns that are non na
+betas_mani <- betas_mani %>% mutate(perc_failed = rowSums(is.na(across(c(2:ncol(betas_mani))))) / # first count the number of samples that are above 0.01 (failed) / are NA
+                                            (ncol(betas_mani)-1)*100) # divided by the total number of columns 
 
-pvals_probefilter <- subset(pvals_mani, perc_failed < 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k
+betas_probefilter <- subset(betas_mani, perc_failed < 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k
 
-nrow(pvals_probefilter)
+nrow(betas_probefilter) #23,050
 
 #### exclude samples that have >30% failed probes ####
-pvals_probefilter_t <- t(pvals_probefilter[,-ncol(pvals_probefilter)]) #transpose
-colnames(pvals_probefilter_t) <- pvals_probefilter_t[1,] #probe names as col names
-pvals_probefilter_t <- as.data.frame(pvals_probefilter_t[-1,])
+betas_probefilter_t <- t(betas_probefilter[,-ncol(betas_probefilter)]) #transpose
+colnames(betas_probefilter_t) <- betas_probefilter_t[1,] #probe names as col names
+betas_probefilter_t <- as.data.frame(betas_probefilter_t[-1,])
 
-pvals_probefilter_t[,c(1:ncol(pvals_probefilter_t))] <- lapply(pvals_probefilter_t[,c(1:ncol(pvals_probefilter_t))], as.numeric) #all numbers are characters, make numeric
+betas_probefilter_t[,c(1:ncol(betas_probefilter_t))] <- lapply(betas_probefilter_t[,c(1:ncol(betas_probefilter_t))], as.numeric) #all numbers are characters, make numeric
 
-pvals_probefilter_t <- pvals_probefilter_t %>% mutate(perc_failed = rowSums(across(c(1:ncol(pvals_probefilter_t)), ~.x >= pthreshold)) / # first count the number of samples that are above 0.01 (failed)
-                                              rowSums(!is.na(across(c(1:ncol(pvals_probefilter_t)))))*100) # divided by the total number of columns that are non na
+betas_probefilter_t <- betas_probefilter_t %>% mutate(perc_failed = rowSums(is.na(across(c(1:ncol(betas_probefilter_t))))) / # first count the number of samples that are above 0.01 (failed)
+                                              (ncol(betas_probefilter_t)-1)*100) # divided by the total number of columns 
 
-pvals_samplefilter <- subset(pvals_probefilter_t, perc_failed <= 30) # only keep samples with < 30% failed probes
-excluded_samples <- rownames(subset(pvals_probefilter_t, perc_failed > 30)) # only keep samples with < 30% failed probes
+betas_samplefilter <- subset(betas_probefilter_t, perc_failed <= 30) # only keep samples with < 30% failed probes
+excluded_samples <- rownames(subset(betas_probefilter_t, perc_failed > 30)) # only keep samples with < 30% failed probes
 #"AGM19045" "AGF94081" "AGP02098" "AGF94042"
 
-pvals_filtered <- t(pvals_samplefilter[,-c(ncol(pvals_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
-pvals_filtered <- tibble::rownames_to_column(as.data.frame(pvals_filtered), var = "Probe_ID")
+betas_filtered <- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
+betas_filtered <- tibble::rownames_to_column(as.data.frame(betas_filtered), var = "Probe_ID")
 
-nrow(pvals_filtered) #24,551 probes
-ncol(pvals_filtered)-1 # 131 samples, minus probe_id
-
-#### apply all filters to the betas ####
-betas_filtered <- betas_mani %>%
-  select(-all_of(excluded_samples))
-
-betas_filtered <- subset(betas_filtered, betas_filtered$Probe_ID %in% pvals_filtered$Probe_ID) # filter probes
-
-ncol(betas_filtered) -1 #131 samples
-nrow(betas_filtered) #24,551 probes
+nrow(betas_filtered) #23,050 probes
+ncol(betas_filtered)-1 # 131 samples, minus probe_id
 
 #### save ####
 save(betas_filtered, file = "data/preprocessed/betas_filtered.RData")
-save(pvals_filtered, file = "data/preprocessed/pvals_filtered.RData")
 
 load(file = "data/preprocessed/betas_filtered.RData")
-load(file = "data/preprocessed/pvals_filtered.RData")
 

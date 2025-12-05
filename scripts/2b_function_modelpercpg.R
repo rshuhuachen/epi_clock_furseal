@@ -24,6 +24,16 @@ function_model_lmer <- function(df){tryCatch({
   inter_df <- coef(summary(m_inter))["Age:SexMale", "df"]
   inter_pval <- coef(summary(m_inter))["Age:SexMale", "Pr(>|t|)"]
   
+  age_estimate_inter <- coef(summary(m_inter))["Age", "Estimate"]
+  age_se_inter  <- coef(summary(m_inter))["Age", "Std. Error"]
+  age_df_inter  <- coef(summary(m_inter))["Age", "df"]
+  age_pval_inter  <- coef(summary(m_inter))["Age", "Pr(>|t|)"]
+  
+  sex_estimate_inter <- coef(summary(m_inter))["SexMale", "Estimate"]
+  sex_se_inter  <- coef(summary(m_inter))["SexMale", "Std. Error"]
+  sex_df_inter  <- coef(summary(m_inter))["SexMale", "df"]
+  sex_pval_inter  <- coef(summary(m_inter))["SexMale", "Pr(>|t|)"]
+  
   return(data.frame(probe_id=probe, 
                     age_estimate = age_estimate,
                     age_se = age_se,
@@ -36,7 +46,18 @@ function_model_lmer <- function(df){tryCatch({
                     inter_estimate = inter_estimate,
                     inter_se = inter_se,
                     inter_df = inter_df,
-                    inter_pval = inter_pval
+                    inter_pval = inter_pval,
+                    age_estimate_inter = age_estimate_inter,
+                    age_se_inter = age_se_inter,
+                    age_df_inter = age_df_inter,
+                    age_pval_inter = age_pval_inter,
+                    sex_estimate_inter = sex_estimate_inter,
+                    sex_se_inter = sex_se_inter,
+                    sex_df_inter = sex_df_inter,
+                    sex_pval_inter = sex_pval_inter
+                    
+                    
+                    
   ))
 }, error = function(e){cat("ERROR :", conditionMessage(e), "\n");print(probe)})
 }

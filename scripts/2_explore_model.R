@@ -3,7 +3,7 @@
 
 ### 1: load packages and data ####
 # packages
-pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4)
+pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, ggplot2, lme4)
 
 # set theme
 source("scripts/theme_ggplot.R")
@@ -11,7 +11,6 @@ source("scripts/theme_ggplot.R")
 # load filtered data
 
 load(file = "data/preprocessed/betas_filtered.RData")
-load(file = "data/preprocessed/pvals_filtered.RData")
 
 # metadata
 load(file = "data/metadata_corrected.RData") 
@@ -137,34 +136,77 @@ main_cluster <- which.max(table(clusters))
 outliers <- names(clusters[clusters != main_cluster]) #0
 print(outliers)
 
-#### exploration with dss ####
+#### exploration with lmers ####
 list_betas <- betas_long %>% group_split(Probe_ID)
 
 ## load function that tests for age and sex effects
 ### run the model in parallel per CpG site (list item)
 source("scripts/2b_function_modelpercpg.R")
-out_lmer_raw <- parallel::mclapply(list_betas, function_model_lmer, mc.cores=4) 
-out_lmer <- do.call(rbind.data.frame, out_lmer)
+out_lmer_raw <- parallel::mclapply(list_betas, function_model_lmer, mc.cores=8) 
+out_lmer <- do.call(rbind.data.frame, out_lmer_raw)
 out_lmer[,c(2:ncol(out_lmer))] <- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)
 
 save(out_lmer, file = "output/preprocess/lmer_out.RData")
 
 ### make volcano plots
-out_lmer <- out_lmer %>% mutate(sig_age = case_when(age_pval < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_sex = case_when(sex_pval < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_inter = case_when(inter_pval < 0.05 ~ "sig", TRUE ~ "nonsig"))
+out_lmer$age_qval <- p.adjust(out_lmer$age_pval, method="fdr", n = nrow(out_lmer))
+out_lmer$sex_qval <- p.adjust(out_lmer$sex_pval, method="fdr", n = nrow(out_lmer))
+out_lmer$inter_qval <- p.adjust(out_lmer$inter_pval, method="fdr", n = nrow(out_lmer))
+
+out_lmer$sex_qval_inter <- p.adjust(out_lmer$sex_pval_inter, method="fdr", n = nrow(out_lmer))
+out_lmer$age_qval_inter <- p.adjust(out_lmer$age_pval_inter, method="fdr", n = nrow(out_lmer))
+
+
+out_lmer <- out_lmer %>% mutate(sig_age = case_when(age_qval < 0.05 ~ "sig", TRUE ~ "nonsig"),
+                                sig_sex = case_when(sex_qval < 0.05 ~ "sig", TRUE ~ "nonsig"),
+                                sig_age_inter = case_when(age_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
+                                sig_sex_inter = case_when(sex_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
+                                sig_inter = case_when(inter_qval < 0.05 ~ "sig", TRUE ~ "nonsig"))
 
 ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
-  geom_point(size=4, alpha=0.5, aes(col = as.factor(age_pval))) +
-  labs(x = expression("Beta for age"), y = "-log10(p-value)") +
-  scale_color_manual(values=c(clrs[5], clrs[17])) +
-  geom_hline(yintercept = -log10(0.05), col = "darkred", linetype = "dotted", linewidth = 1) +
-  geom_vline(xintercept = -0.1, col = "darkred", linetype = "dotted", linewidth = 1) +
-  geom_vline(xintercept = 0.1, col = "darkred", linetype = "dotted", linewidth = 1) +
-  theme(legend.position="none") -> volcano_change
+  geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
+  labs(x = expression("Age estimate"), y = "-log10(p-value)") +
+  scale_color_manual(values=c(clrs[1], clrs[2])) +
+   theme(legend.position="none") -> volcano_age
+
+volcano_age
+
+ggplot(out_lmer, aes(x = sex_estimate, y = -log10(as.numeric(sex_pval)))) + 
+  geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_sex))) +
+  labs(x = expression("Sex estimate"), y = "-log10(p-value)") +
+  scale_color_manual(values=c(clrs[1], clrs[2])) +
+  theme(legend.position="none") -> volcano_sex
+
+volcano_sex
+
+summary(as.factor(out_lmer$sig_age))
+summary(as.factor(out_lmer$sig_sex))
+
+# some examples of raw plots
+ggplot(subset(betas_long, Probe_ID == "cg12206159"),
+       aes(x = Age, y = beta, col = Sex)) + 
+  geom_point(size=3) + geom_smooth() + 
+  scale_colour_manual(values = c(clrs[6], clrs[7])) +
+  labs(x = "Age", y = "Beta value") # most sig interaction
+
+ggplot(subset(betas_long, Probe_ID == "cg05977669"),
+       aes(x = Age, y = beta, col = Sex)) + 
+  geom_point(size=3) + geom_smooth() + 
+  scale_colour_manual(values = c(clrs[6], clrs[7])) +
+  labs(x = "Age", y = "Beta value") # most sig age effect
+
+ggplot(subset(betas_long, Probe_ID == "cg21329721"),
+       aes(x = Age, y = beta, col = Sex)) + 
+  geom_point(size=3) + geom_smooth() + 
+  scale_colour_manual(values = c(clrs[6], clrs[7])) +
+  labs(x = "Age", y = "Beta value") # most sig sex effect
 
 ### pre-selection ####
 # optional: pre-select CpGs by variance (e.g. only use most variable or age-associated probes)
-# this could be done with DMS, could also check for sex effects
+
+age_cpgs <- subset(out_lmer, sig_age == "sig") #11,764 cpgs
+age_cpgs <- age_cpgs %>% select(probe_id)
+save(age_cpgs, file = "output/preprocess/Probe_IDs_age_affected.RData")
 
 
+### Descriptive: look at CpG site changes at those with repeated samples ####

@@ -1,6 +1,20 @@
+### here we will build the lock using glmnet ###
+# packages
+pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4, nestedcv)
 
-### modelling with GLMNET ####
+# set theme
+source("scripts/theme_ggplot.R")
 
+# load filtered data
+
+load(file = "data/preprocessed/betas_filtered.RData")
+load(file = "output/preprocess/Probe_IDs_age_affected.RData")
+betas_filtered_onlysig <- subset(betas_filtered, Probe_ID %in% age_cpgs$probe_id)
+
+# metadata 
+load(file = "data/metadata_corrected.RData") 
+
+#### First model: use ALL filtered CpGs, both sexes, LOOCV ####
 # need to pick a lambda: use glmnet and cv.glmnet
 # elastic net: finds a small set of cpgs whose methylation best predicts age 
 # while avoiding overfitting
@@ -10,335 +24,125 @@
 # alpha = 1 then lesso, alpha = 0 then ridge. 
 # Strength of shrinkage with lambda
 
-# e.g.
-library(glmnet) 
+set.seed(1908)
+
 # x: matrix, rows = samples, cols = CpGs (use M-values or Betas) 
-# y: chronological age (consider transformation, see below) 
-# standardize predictors (glmnet does this by default) 
-cvfit <- cv.glmnet(x_train, y_train, alpha=0.5, nfolds=10, standardize=TRUE) 
-best_lambda <- cvfit$lambda.min 
-fit <- glmnet(x_train, y_train, alpha=0.5, lambda=best_lambda, standardize=TRUE) 
-pred_test <- predict(fit, newx = x_test, s = "lambda.min") 
-
-### cross validation ####
-# three methods: 
-## nested CV: outer loop for performance estimation and 
-# inner loop to tune alpha and lambda
-## leave-one-out CV: run model on n-1 individuals
-# LOOCV works well with small N but is computationally intensive 
-# (sensitive to single outliers)
-## repeated k-fold cv: randomly split data and average results
-# optimisitc if you tune hyperparameters on the same repeats without nesting
-
-
-# age transformation: log or log-linear transform of age
-
-# choose train:test data, recommended 80:20 so 115 training and 29 test
-# minimal calibration is N = 70
-
-### performance metrics ####
-# pearson r between dnam-age and chronological age
-# median absolute error
-# slop/intercept
-# bootstrap the test set predictions
-
-### sex-specific analyses ####
-# add sex as a predictor in glmnet
-# add sex as an interaction too 
-# compute age acceleration residuals (based on combined model)
-# and test if residuals differ by sex
-
-### robustness and interpretability ####
-# bootstrapping and lasso to find CpGs that are consistently selected
-# report clock CpGs, coefficients, seeds used, R session info
-
-### downstream (if applicable))
-# relate age acceleration to phenotypes
-
-
-
-
-############################### ELASTIC NET REGRESSION ##############################################
 
 # Samples = rows
-beta_t <- t(beta_final[,-1])
-colnames(beta_t) <- beta_final$Probe_ID
-sample_meta_sub <- sample_meta[match(rownames(beta_t), sample_meta$SID), ]
+matrix <- as.data.frame(t(betas_filtered[,-1]))
+colnames(matrix) <- betas_filtered$Probe_ID
+samples <- meta[match(rownames(matrix), meta$SID), ]
 
-# X = CpG numeric matrix
-X <- as.matrix(beta_t)
+# x = CpG numeric matrix
+# there are NA's for beta values with p > 0.05, but cv.glmnet requires complete data
+# we will therefore impute NA values by replacing the NA with the mean of nonmissing values
+col_means <- apply(matrix, 2, function(x) mean(x, na.rm = TRUE))
 
-# y = cronological age
-y <- as.numeric(sample_meta_sub$Age)
-
-
-
-#========================== Divide in training and test set (70-30%, like in polar bear paper) ==============================
-set.seed(123)  
-
-n <- nrow(X)
-train_index <- sample(1:n, size = 0.7*n)
-
-X_train <- X[train_index, ]
-X_test  <- X[-train_index, ]
-
-y_train <- y[train_index]
-y_test  <- y[-train_index]
-
-#calculate the average for the Cpg sites of the training dataset and substitute NA values with them in both training set and test set
-col_means <- apply(X_train, 2, function(x) mean(x, na.rm = TRUE))
-
-
-for(i in 1:ncol(X_train)) {
-  X_train[is.na(X_train[,i]), i] <- col_means[i]
+for(i in 1:ncol(matrix)) {
+  matrix[is.na(matrix[,i]), i] <- col_means[i]
 }
 
+x <- as.matrix(matrix)
 
-for(i in 1:ncol(X_test)) {
-  X_test[is.na(X_test[,i]), i] <- col_means[i]
-}
+# y = chronological age (could consider a transformation)
+y <- as.numeric(samples$Age)
 
-#try different values of alpha from 0 to 1 and choose the best one
+# iterate over alpha values with increment of 0.05 ( 20 models)
 models <- list()
 
-# Loop on alpha = 0, 0.05, 0.10, ..., 1.00
-for (i in 0:20) {
-  alpha_val <- i/20
-  name <- paste0("alpha_", alpha_val)
-  
-  models[[name]] <- cv.glmnet(
-    x = X_train,
-    y = y_train,
-    alpha = alpha_val,
-    nfolds = 10,
-    standardize = TRUE
-  )
-}
+# Loop over alpha = 0, 0.05, 0.10, ..., 1.00
 
-results <- data.frame()
+# what cv.glmnet does it iterates over lambda values and internally holds out training:testing training datasets
+# but also internally, will do this multiple times using different training:testing,
+# when nfolds is set to 10, each sample will be used 1 time for testing, 9 times for training (rotate which fold is left out)
+# so for each lambda, you get a cross-validated margin of error
+# it is internal tuning: Large λ = storng penalty, many coef shrink to zero, only strongest cpgs remain, model becomes small/simple, risk underfitting
+# small λ = light penalty, more cpg have non-zero coef, larger/more complex model, risk overfitting
 
-for (i in 0:20) {
-  alpha_val <- i/20
-  name <- paste0("alpha_", alpha_val)
-  
-  # Predict using lambda.1se
-  pred <- predict(
-    models[[name]],
-    s = models[[name]]$lambda.1se,
-    newx = X_test
-  )
-  
-  mse <- mean((y_test - pred)^2)
-  
-  results <- rbind(results,
-                   data.frame(alpha = alpha_val, mse = mse))
-}
-
-print(results)
-results[order(results$mse), ]
-
-
-plot(results$alpha, results$mse, type="b",
-     xlab="Alpha (Lasso ← → Ridge)",
-     ylab="Test MSE",
-     main="Performance vs Alpha")  #Best alpha is 0.8 (mse 6.057)!!
-
-#### fit with alpha=0.8
-fit <- cv.glmnet(
-  x = X_train,
-  y = y_train,
-  alpha = 0.8,
+# test with only alpha
+model <- cv.glmnet(
+  x = x,
+  y = y,
+  alpha = 0.5,
   nfolds = 10,
   standardize = TRUE
 )
 
-## Predictions on the test set
-pred <- as.numeric(predict(fit, newx = X_test, s = "lambda.min"))
+# you can use two types of best lambda: min (minimal error, more cpgs, most common to use) or 1se (The largest λ within 1 standard error of the minimum error)
+# use a nested approach: use a training:testing holdout set for CV
 
-## Metrics
-r     <- cor(y_test, pred)
-mae   <- median(abs(pred - y_test))
-rmse  <- sqrt(mean((pred - y_test)^2))
+source("scripts/function_nested_glmnet.R")
 
-cat("r =", round(r,3), "| MAE =", round(mae,2), "years | RMSE =", round(rmse,2), "years\n") #r = 0.863 | MAE = 1.52 years | RMSE = 2.45 years
+nested_out <- run_glmnet_nested(x = x, y= y)
+nested_out$summary
 
-## Scatter plot
-plot(y_test, pred, pch=19,
-     xlab="Cronological age", ylab="Predicted age",
-     main=paste("Elastic Net alpha=0.8 (test) — r=", round(r,3)))
-abline(0,1,col="red",lwd=2)
+# compare with pre-made R package nested.cv
+fit <- nestcv.glmnet(y, x, alphaSet = 1:10 / 10)
+fit$final_param # lambda = 1.65, alpha = 0.2, this is the 'final mean best lambda and alpha from each fold'
+fit$summary
+# RMSE     R.squared   Pearson.r^2           MAE   
+# 2.3856        0.6963        0.6965        1.8061   
 
-## Selected CpGs and coefficients 
-cf <- as.matrix(coef(fit, s = "lambda.min"))
-sel <- cf[-1, 1] != 0
-coef_tbl <- data.frame(Probe_ID = rownames(cf)[-1][sel],
-                       Coef = cf[-1, 1][sel],
-                       row.names = NULL)
-cat("Selected CpGs:", nrow(coef_tbl), "\n") #Selected CpGs: 31
-View(coef_tbl) 
+nrow(fit$final_coef) # n = 92 CpGs, variables with coef shrunk to 0 are removed
 
+ggplot(fit$output, aes(x = testy, y = predy)) + geom_point()+ geom_smooth(method='lm')
 
+save(fit, file = "output/nested_cv_simpleclock.RData")
 
-#################################### LOOCV ################################################# 
+# plot prediction
+prediction <- as.data.frame(fit$output)
+prediction <- tibble::rownames_to_column(prediction, var = "SID")
+out_samples <- left_join(samples, prediction)
 
+ggplot(out_samples, aes(x = Age, y = predy)) + geom_point(aes(col = Sex)) + geom_smooth(method='lm')
 
-n <- nrow(X)
-pred_loocv <- numeric(n)
+# do residuals differ by sex?
+out_samples$residual <- out_samples$predy - out_samples$Age
 
-set.seed(123)
+summary(lm(residual ~ Sex, data = out_samples)) # not significant
 
-for (i in 1:n) {
-  train_idx <- setdiff(1:n, i)
-  test_idx <- i
-  
-  X_train <- X[train_idx, , drop=FALSE]
-  y_train <- y[train_idx]
-  
-  X_test  <- X[test_idx, , drop=FALSE]
-  
-  ## calculate the average for the CpG sites of the training dataset and substitute NA values with them in both training set and test set
-  col_means <- apply(X_train, 2, function(x) mean(x, na.rm=TRUE))
-  
-  for(j in 1:ncol(X_train)) {
-    X_train[is.na(X_train[,j]), j] <- col_means[j]
-    X_test[is.na(X_test[,j]), j]   <- col_means[j]
-  }
-  
-  ## fit elastic net 
-  fit_i <- cv.glmnet(
-    x = X_train, 
-    y = y_train,
-    alpha = 0.8,
-    nfolds = 10,
-    standardize = TRUE
-  )
-  
-  ## Prediction on the left out sample 
-  pred_loocv[i] <- predict(fit_i, newx = X_test, s = "lambda.min")
-  
-  cat("LOOCV:", i, "/", n, "done\n")
-}
+# plot outer loops
+loops <- data.frame()
+for (i in 1:length(fit$outer_result)){
+  loop <- data.frame(loop = i,
+                     lambda = fit$outer_result[[i]]$lambda,
+                     alpha = fit$outer_result[[i]]$alpha,
+                     n_cpg = length(fit$outer_result[[i]]$coef))
+  loops <- rbind(loops, loop)}
 
-# results LOOCV
-cor_loocv <- cor(pred_loocv, y)
-mae_loocv <- median(abs(pred_loocv - y))
-rmse_loocv <- sqrt(mean((pred_loocv - y)^2))
+ggplot(loops, aes(x= loop, y = n_cpg)) + geom_point(aes(col = alpha))
+                     
+### Second model: including sex as a predictor ####
+# add sex as a predictor in glmnet
+# you do this by making a column for sex added to 'x'
+# and then specify which columns should never be penalised i.e. always taken into account
 
-cat("RMSE:", round(rmse_loocv,2), "years\n") #RMSE: 2.36 years
-cat("Correlation:", round(cor_loocv,3), "\n") #Correlation: 0.836
-cat("MAE:", round(mae_loocv,2), "years\n") #MAE: 1.36 years
+samples <- samples %>% mutate(sex_binary = case_when(
+  Sex == "Male" ~ 0,
+  Sex == "Female" ~ 1
+))
 
+x_with_sex <- cbind(sex=samples$sex_binary, x) # add sex (binary) as first column
+pf <- rep(1, ncol(x_with_sex)) #make penalty factor vector
+pf[1] <- 0  # don't penalize sex column which is index 1
+x_with_sex <- as.matrix(x_with_sex)
 
-plot(y, pred_loocv, pch=19,
-     xlab="Chronological age", ylab="Predicted age (LOOCV)",
-     main=paste("LOOCV r=", round(cor_loocv,3)))
-abline(0,1,col="red",lwd=2)
+fit_sex <- nestcv.glmnet(x_with_sex, y = y, alphaSet = 0.1, penalty.factor = pf)
 
-############################################# FINAL MODEL ##################################################
-#now we use all the samples to build the final clock
+### Third models: per sex ####
+males <- meta$SID[which(meta$Sex=="Male")]
+matrix_male <-matrix %>%
+  select(all_of(males))
+matrix_female <-matrix %>%
+  select(-all_of(males))
 
-#need to check the data, glmnet doesn't work with NA/inf values
-c_na   <- sum(is.na(X))
-c_inf  <- sum(!is.finite(X))
-c_allna <- sum(colSums(!is.na(X)) == 0)
-c_zvar <- sum(apply(X, 2, function(v) var(v, na.rm=TRUE) == 0))
+samples_male <- meta[match(rownames(matrix_male), meta$SID), ]
+samples_female <- meta[match(rownames(matrix_female), meta$SID), ]
 
-cat("NA:", c_na, " | Inf:", c_inf, " |  NA columns:", c_allna, " | Var=0:", c_zvar, "\n") #NA: 4296  | Inf: 4296  |  NA columns: 0  | Var=0: 0 
+x_male <- as.matrix(matrix_male)
+y_male <- as.numeric(samples_male$Age)
 
-
-if (!is.matrix(X)) X <- as.matrix(X) # X needs to be a numeric matrix
-storage.mode(X) <- "double" 
-if (c_inf > 0) X[!is.finite(X)] <- NA  #tranform all inf in NA
-if (c_allna > 0) X <- X[, colSums(!is.na(X)) > 0, drop = FALSE] #delete all NA columns
-if (c_na > 0) {
-  cm <- apply(X, 2, function(v) mean(v, na.rm=TRUE))
-  for (j in seq_len(ncol(X))) {
-    nas <- is.na(X[, j])
-    if (any(nas)) X[nas, j] <- cm[j] #replace each NA with the column mean
-  }
-}
-zv <- apply(X, 2, function(v) var(v)) == 0
-if (any(zv)) X <- X[, !zv, drop = FALSE] #delete columns with variance = 0
-
-
-#================================= FINAL FIT====================================
-
-fit_final <- cv.glmnet(X, y, alpha = 0.8, nfolds = 10, standardize = TRUE)
-
-
-# Final coefficients
-coef_final <- as.matrix(coef(fit_final, s = "lambda.min"))
-
-# selected CpGs and coefficients
-sel_final <- coef_final[-1, 1] != 0
-clock_table <- data.frame(
-  Probe_ID = rownames(coef_final)[-1][sel_final],
-  Coefficient = coef_final[-1, 1][sel_final]
-)
-
-# Intercept
-intercept_final <- coef_final[1,1]
-
-cat("Intercept:", intercept_final, "\n") #54.83011 
-cat("Selected CpGs:", nrow(clock_table), "\n") #36
-
-
-##save
-write.csv(clock_table, "final_clock_coefficients.csv", row.names = FALSE)
-saveRDS(fit_final, "final_clock_model.rds")
-
-
-
-
-#################################### FUNCTION ################################################################
-
-predict_epigenetic_age <- function(beta_row) 
-{beta_used <- beta_row[clock_table$Probe_ID]
-age_pred <- intercept_final + sum(beta_used * clock_table$Coefficient) # Epigenetic age = intercept + sum(methylation levels*coefficients)
-return(age_pred)
-}
-
-
-########################################### PREDICTIONS ##############################################
-pred_full <- apply(X, 1, predict_epigenetic_age)
-
-results_final <- data.frame(
-  SID = rownames(X),
-  Age_real = y,
-  Age_predicted = pred_full,
-  AgeAccel = pred_full - y    #age acceleration = predicted age - real age ( >0 accelerated aging, <0 slowed aging)
-)
-
-write.csv(results_final, "final_clock_predictions.csv", row.names = FALSE)
-
-######################################## PLOTS #####################################################################
-
-
-df_plot <- data.frame(
-  ChronAge = y,
-  EpiAge = pred_full
-)
-
-# Correlation and p_value
-test_cor <- cor.test(df_plot$EpiAge, df_plot$ChronAge)
-r_value <- round(test_cor$estimate, 3)
-p_value <- formatC(test_cor$p.value, format = "e", digits = 2)
-
-
-ggplot(df_plot, aes(x = ChronAge, y = EpiAge)) +
-  geom_point(size = 3, alpha = 0.7) +
-  geom_smooth(method = "lm", se = FALSE, color = "blue") +    
-  labs(
-    x = "Chronological age (years)",
-    y = "Epigenetic age (years)",
-    title = "Epigenetic age vs chronological age"
-  ) +
-  annotate("text", 
-           x = Inf, y = -Inf, 
-           hjust = 1.1, vjust = -1.2,
-           label = paste0("r = ", r_value, "\nP = ", p_value),
-           size = 5) +
-  theme_minimal(base_size = 14)
-
-
+x_female <- as.matrix(matrix_female)
+y_female <- as.numeric(samples_female$Age)
+# y = chronological age (could consider a transformation)
 
