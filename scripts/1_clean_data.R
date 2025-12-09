@@ -69,7 +69,7 @@ betas_unmasked <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=get
 
 pvals <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
 
-# manually mask beta values with a p-value of > 0.0
+# manually mask beta values with a p-value of > 0.01
 
 # check they are aligned 
 stopifnot(all(rownames(betas_unmasked) == rownames(pvals)))

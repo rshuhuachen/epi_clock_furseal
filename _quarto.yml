@@ -1,0 +1,26 @@
+project:
+  type: book
+  output-dir: docs
+
+engine: knitr
+
+book:
+  title: "Epigenetic clock fur seals"
+  author: "Rebecca S. Chen"
+#  favicon: img/icon.png
+  chapters:
+    - index.qmd
+    - qmd/1_filtering.qmd
+    - qmd/2_exploration.qmd
+    - qmd/3_build_clock.qmd
+  navbar:
+    search: true
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+
+editor: visual
+

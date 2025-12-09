@@ -1,0 +1,201 @@
+---
+title: "Probe filtering"
+format: html
+editor: visual
+---
+
+# Probe filtering
+
+On this page, we will execute a number of steps to filter the methylation data to ensure we build the clock on a subset of CpG sites / probes with the highest quality.
+
+## Load metadata
+
+First, we will read in the metadata. This file contains the information of each sample: it's ID, Age and Sex, as well as details about the lab work.
+
+```{r setup, echo=F}
+pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, kableExtra)
+
+# set theme
+source("../scripts/theme_ggplot.R")
+
+```
+
+```{r load meta, echo=T}
+load(file = "../data/metadata_corrected.RData")
+
+kbl(head(meta))
+
+# look at the distribution of data
+table(meta$Age)
+table(meta$Sex)
+table(meta$Age, meta$Sex)
+
+# histogram of age
+ggplot(data=meta, aes(x = Age)) + geom_histogram()
+
+ggplot(data=meta, aes(x = Age, fill = Sex)) + geom_histogram(position = position_dodge(), binwidth=1) +
+  scale_fill_manual(values=c(clrs[6],clrs[7]))
+
+```
+
+As you can see, there are more males than females, the majority of samples are from pups (age = 0) and from mid-ages (8-12 years old). Moreover, some individuals have been sampled repeatedly across their lifetime (e.g. sampled twice or three times).
+
+## Load IDAT data
+
+The probe data are stored in IDAT format. The easiest package to process this data format is SeSaMe. Each datapoint is associated with a beta value (beta = 1 = fully methylated, beta = 0 = fully unmethylated) and a p-value. The p-value indicates whether the beta value / reading is reliable. A p-value above is 0.01 is usually considered unreliable (conservative) and if you want to retain more data, you can use a p-value threshold of 0.05.
+
+As beta values with high (> 0.01) p-values are unreliable, we have to mask these beta values (i.e. convert to NA). To do so, we import both the unmasked beta values and the p-values for each probe:sample combination.
+
+```{r load betas, echo=T, eval=F}
+idat_dir <- "../data/IDATs"  # prefix / directory for all IDAT files (unfiltered)
+allprobes <- read.csv(file="../data/chip/AllMammalMethyl_A1.sesame.csv") # this is the data from the consortium for the probes
+
+betas_unmasked <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) 
+# this openSesame function retrieves the betas from the IDAT files, using the Mammal40k array
+
+pvals <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
+# this openSesame function uses the pOOBAH function to retrieve the p-values. To make sure the p-values (and not the beta values) get output, we toggle 'return.pval' to TRUE.
+
+# manually mask beta values with a p-value of > 0.01
+
+# check they are aligned: rownames are in the same order
+stopifnot(all(rownames(betas_unmasked) == rownames(pvals)))
+stopifnot(all(colnames(betas_unmasked) == colnames(pvals))) # check successful
+
+# replace beta values where p > 0.01 
+betas <- betas_unmasked
+betas[pvals > 0.01] <- NA
+
+# add metadata #
+
+## rename the columns of the beta matrix with sample ID instead of the chip position
+
+map <- setNames(meta$SID, meta$ExtBasename)
+
+columns <- colnames(betas)
+columns_new <- ifelse(columns %in% names(map), map[columns], columns)
+colnames(betas) <- columns_new
+
+# same with pvals
+
+columns <- colnames(pvals)
+columns_new <- ifelse(columns %in% names(map), map[columns], columns)
+colnames(pvals) <- columns_new
+pvals <- as.data.frame(pvals)
+
+```
+
+## Remove recaptures
+
+As we saw above, we have repeated data from the same individual across its lifetime. As it is difficult to account for such non-independence of samples (i.e. methylation differences might be unrelated to age but specific to an individual due to shared parental environment and/or genetic effects).
+
+Therefore, we remove the recaptures. We retain the individuals of the oldest age as this age category is least represented in the data.
+
+```{r remove recaptures, echo=T, eval=F}
+
+# for the 5 repeated individuals, keep the oldest one
+betas <- as.data.frame(betas)
+
+exclude_ids <- meta[,c("SID", "ID", "Age")] %>% group_by(ID) %>% slice_max(order_by = Age, n = 1) %>% ungroup() #include the oldest samples
+
+drop_ids <- meta$SID[meta$SID %!in% exclude_ids$SID] #"AGM16055" "AGM16006" "AGP07053" "AGM06119" "AGP96041" "AGM09002" "AGP07471" "AGP98003" "AGM03104"
+
+betas <- betas %>%
+  select(-all_of(drop_ids))
+
+pvals <- pvals %>%
+  select(-all_of(drop_ids))
+
+```
+
+```{r load data, eval=T, echo=F}
+load(file = "../data/preprocessed/betas_norepeat.RData")
+load(file = "../data/preprocessed/pvals_norepeat.RData")
+```
+
+At this stage, we have `{r} nrow(betas)` probes and `{r} ncol(betas)` samples in the dataset.
+
+### Remove probes
+
+Not all probes perform equally well: although the clock is generic for mammalian species, not all are expected to perform well because they might not map well in the focal species. Therefore, we want to remove probes that are unreliable for some reason.
+
+#### Manifest
+First, we remove the probes that are not included in the consortium's manifest. These are probes that are included in the array as controls.
+
+```{r remove manifest controls, echo=T, eval=F}
+
+manifest <- read.csv(file="data/chip/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv") 
+#downloaded from https://github.com/shorvath/MammalianMethylationConsortium/tree/main/Manifests%20and%20R%20packages/mammal40%20manifests
+
+betas <- tibble::rownames_to_column(betas, var = "Probe_ID")
+pvals <- tibble::rownames_to_column(pvals, var = "Probe_ID")
+
+betas_mani <- subset(betas, Probe_ID %in% manifest$Probe_ID)
+pvals_mani <- subset(pvals, Probe_ID %in% manifest$Probe_ID)
+
+```
+
+#### Align to reference genome
+
+```{r align refgenome, echo=T, eval=F}
+pacman::p_load(QuasR)
+#refgenome <- "data/refgenome/arcgaz_anc_h1.fa"
+
+#system("samtools faidx data/refgenome/arcgaz_anc_h1.fa")
+
+#manifest_probes <- read.csv("data/chip/AllMammalMethyl_A1.sesame.csv")
+#alignment <- qAlign(manifest, genome = refgenome, bisulfite = "undir", alignmentParameter = "-k 2 --strata --best -v 3")
+```
+
+#### Failing probes
+
+Next, we exclude probes that fail in more than 10% of all samples.
+
+```{r remove probes, eval=F, echo=T}
+
+# create a column that sums the number of samples that have failed (p > 0.01)
+# if a beta value has failed because of p-value or because of other reasons, it will be NA. this will be used to identify a 'failed' probe
+
+betas_mani <- betas_mani %>% mutate(perc_failed = rowSums(is.na(across(c(2:ncol(betas_mani))))) / # first count the number of samples that are above 0.01 (failed) and are therefore coded as NA
+                                      (ncol(betas_mani)-1)*100) # divided by the total number of columns 
+
+betas_probefilter <- subset(betas_mani, perc_failed < 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k
+
+#23,050 probes at this stage
+```
+
+
+### Remove failing samples
+
+Similarly, some samples might fail due to unknown reasons. This could be due to a poor quality or inadequate quantity of DNA, for example. We therefore next exclude samples that have failed in more than 30% of the probes, using a similar approach to above
+
+```{r remove samples, echo=T, eval=F}
+#### exclude samples that have >30% failed probes ####
+betas_probefilter_t <- t(betas_probefilter[,-ncol(betas_probefilter)]) #transpose
+
+colnames(betas_probefilter_t) <- betas_probefilter_t[1,] #probe names as col names
+
+betas_probefilter_t <- as.data.frame(betas_probefilter_t[-1,])
+
+betas_probefilter_t[,c(1:ncol(betas_probefilter_t))] <- lapply(betas_probefilter_t[,c(1:ncol(betas_probefilter_t))], as.numeric) #all numbers are characters, make numeric
+
+betas_probefilter_t <- betas_probefilter_t %>% mutate(perc_failed = rowSums(is.na(across(c(1:ncol(betas_probefilter_t))))) / # first count the number of samples that are above 0.01 (failed)
+                                              (ncol(betas_probefilter_t)-1)*100) # divided by the total number of columns 
+
+betas_samplefilter <- subset(betas_probefilter_t, perc_failed <= 30) # only keep samples with < 30% failed probes
+
+excluded_samples <- rownames(subset(betas_probefilter_t, perc_failed > 30)) 
+
+# only keep samples with < 30% failed probes
+#"AGM19045" "AGF94081" "AGP02098" "AGF94042"
+
+betas_filtered <- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
+
+betas_filtered <- tibble::rownames_to_column(as.data.frame(betas_filtered), var = "Probe_ID")
+```
+```{r load filtered data, eval=T, echo=F}
+load(file = "../data/preprocessed/betas_filtered.RData")
+```
+
+After all these filtering steps, we end up with `r nrow(betas_filtered)` probes and `r ncol(betas_filtered)-1` samples.
+

@@ -1,0 +1,149 @@
+---
+title: "Data exploration"
+format: html
+editor: visual
+---
+# Data exploration
+
+Here we will explore the methylation data, look at distribution of beta values and the distribution of probes across the fur seal genome, and test which CpG sites are linked to age and sex differences.
+
+## Make beta data long
+
+First, we reshape the filtered beta data to a long dataframe, where row is one datapoint and we have columns per sample and probes.
+
+```{r explore, echo=T, eval=F}
+# do manual: make a huge data frame that is long: one col for sample, one for probe, one for value (beta)
+betas_long <- betas_filtered %>%
+  pivot_longer(
+  cols = -Probe_ID,          # everything except the probe column
+  names_to = "SID",
+  values_to = "beta"
+)
+
+# merge with metadata
+betas_long <- left_join(betas_long, meta, by = "SID")
+betas_long <- betas_long %>% mutate(mval = log2(beta / (1 - beta)))
+
+```
+## Test batch effects
+
+```{r batch, eval=F, echo=T}
+### build linear model to look at batch effects
+
+# 'Project' = batch
+lmer_batch <- lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long) 
+```
+```{r batch model, eval=T, echo=T}
+load(file="../output/preprocess/lmer_batch_effect.RData")
+summary(lmer_batch)
+```
+
+There appear to be no batch effects, although the samples are not equally distributed in terms of age and sex across the batches.
+
+## PCA
+
+Principal component analysis (PCA) can be used to identify potential outlier samples: those where methylation data really deviates from the population.
+
+```{r pca, eval=T, echo=T}
+load(file = "../data/preprocessed/betas_filtered.RData") # filtered beta
+load(file = "data/metadata_corrected.RData")  # metadata
+
+#### PCA to identify sample outliers and to look for batch and sex effects ####
+
+# change dataframe to matrix (exluding probe names)
+D <- betas_filtered[, -1]                   
+D <- as.data.frame(lapply(D, as.numeric))       
+D <- as.matrix(D)
+
+# to conduct the PCA, we will only include probes that do not contain any NAs 
+# and those with variance > 0
+
+# only include probes with complete data
+keep_noNA <- rowSums(is.na(D)) == 0              
+D <- D[keep_noNA, drop = FALSE,]
+
+# only keep those with variance > 0
+keep_var  <- apply(D, 1, var) > 0              
+D <- D[keep_var, drop = FALSE,]
+
+# the PCA will be conducted to identify outlier SAMPLES, therefore the
+# columns need to be the probes and the rows the sample IDs (i.e. transpose the matrix with t())
+pca <- prcomp(t(D), scale. = TRUE) 
+
+# plot PC1 and PC2
+ggplot() + geom_point(aes(x=pca$x[,1],y=pca$x[,2]), size = 3) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot
+
+# get eigenvalues and percentage explained
+pacman::p_load(factoextra)
+fviz_eig(pca)
+
+expl <- (pca$sdev^2 / sum(pca$sdev^2)) * 100
+cat("Explained variance: PC1 =", round(expl[1],1), "%; PC2 =", 
+    round(expl[2],1), "%\n") # Explained variance: PC1 = 27.3 %; PC2 = 14.2 %
+
+# merge with metadata to colour
+pca_data <- (data.frame(PC1 = pca$x[,1],
+                        PC2 = pca$x[,2]))
+pca_data <- tibble::rownames_to_column(pca_data, var = "SID")
+pca_data <- left_join(pca_data, meta, by = "SID")
+
+# plot by different things
+ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Sex), size = 3, ) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot_sex
+pca_plot_sex
+
+ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Project), size = 3) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot_batch
+pca_plot_batch
+
+ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Age), size = 3) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot_age
+pca_plot_age # pc2 already seems to capture age variance
+
+ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Concentration), size = 3) + 
+  labs(x = "PC1", y = "PC2") -> pca_plot_conc
+pca_plot_conc
+
+# identify outliers - none
+scores <- pca$x[, 1:2]
+z <- scale(scores)           # standardize PC1 and PC2
+dist2d <- sqrt(rowSums(z^2))                      
+thr <- mean(dist2d) + 3*sd(dist2d)   # threshold 3 SD
+outliers <- names(dist2d)[dist2d > thr]
+
+cat("Possible outliers (>3 SD on PC1–PC2):\n") #NULL
+print(outliers)
+```
+
+No outliers were identified
+
+### Hierarchical clustering
+
+Another method to identify outliers is through hierarchical clustering.
+
+```{r hcluster, echo=T, eval=T}
+mat <- betas_filtered[, -1]                   
+mat <- as.data.frame(lapply(mat, as.numeric))       
+mat <- as.matrix(mat)
+
+# distance = 1 - correlation
+dist_matrix <- as.dist(1 - cor(mat, use = "pairwise.complete.obs"))
+
+# clustering
+hc <- hclust(dist_matrix, method = "average")
+
+# plot
+plot(hc, main = "",
+     xlab = "", sub = "", cex = 0.7)
+abline(h = 0.8, col = "red", lwd = 2)  # threshold 0.8
+clusters <- cutree(hc, h = 0.8)
+
+main_cluster <- which.max(table(clusters))
+
+# Samples that are not in the main cluster (good samples should appear in one big cluster)
+outliers <- names(clusters[clusters != main_cluster]) #0
+print(outliers)
+```
+
+Again, no outliers were identified.
