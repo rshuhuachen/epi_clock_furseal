@@ -111,7 +111,20 @@ for (i in 1:length(fit$outer_result)){
   loops <- rbind(loops, loop)}
 
 ggplot(loops, aes(x= loop, y = n_cpg)) + geom_point(aes(col = alpha))
-                     
+         
+# plot sex differences for one of the CpG sites
+betas_long <- betas_filtered %>%
+  pivot_longer(
+    cols = -Probe_ID,          # everything except the probe column
+    names_to = "SID",
+    values_to = "beta"
+  )
+
+# merge with metadata
+betas_long <- left_join(betas_long, meta, by = "SID")
+
+ggplot(subset(betas_long, Probe_ID == "cg04998737")) + geom_point(aes(x = Age, y = beta, col = Sex)) 
+            
 ### Second model: including sex as a predictor ####
 # add sex as a predictor in glmnet
 # you do this by making a column for sex added to 'x'
@@ -127,7 +140,30 @@ pf <- rep(1, ncol(x_with_sex)) #make penalty factor vector
 pf[1] <- 0  # don't penalize sex column which is index 1
 x_with_sex <- as.matrix(x_with_sex)
 
-fit_sex <- nestcv.glmnet(x_with_sex, y = y, alphaSet = 0.1, penalty.factor = pf)
+fit_sex <- nestcv.glmnet(x_with_sex, y = y, alphaSet = 1:10/10, penalty.factor = pf)
+
+fit_sex$final_param # lambda = 1.22, alpha = 0.1
+fit_sex$summary
+# RMSE     R.squared   Pearson.r^2           MAE   
+# 2.4871        0.6699        0.6707        1.8342  
+
+nrow(fit_sex$final_coef) # n = 238 CpGs, variables with coef shrunk to 0 are removed
+
+ggplot(fit_sex$output, aes(x = testy, y = predy)) + geom_point()+ geom_smooth(method='lm')
+
+save(fit_sex, file = "output/nested_cv_sex_pf.RData")
+
+# plot prediction
+prediction_sex <- as.data.frame(fit_sex$output)
+prediction_sex <- tibble::rownames_to_column(prediction_sex, var = "SID")
+out_samples_sex <- left_join(samples, prediction_sex)
+
+ggplot(out_samples_sex, aes(x = Age, y = predy)) + geom_point(aes(col = Sex)) + geom_smooth(method='lm')
+
+# do residuals differ by sex?
+out_samples_sex$residual <- out_samples_sex$predy - out_samples_sex$Age
+
+summary(lm(residual ~ Sex, data = out_samples_sex)) # not significant
 
 ### Third models: per sex ####
 males <- meta$SID[which(meta$Sex=="Male")]
