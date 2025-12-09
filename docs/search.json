@@ -1,0 +1,62 @@
+[
+  {
+    "objectID": "qmd/2_exploration.html",
+    "href": "qmd/2_exploration.html",
+    "title": "3  Data exploration",
+    "section": "",
+    "text": "4 Data exploration\nHere we will explore the methylation data, look at distribution of beta values and the distribution of probes across the fur seal genome, and test which CpG sites are linked to age and sex differences.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Data exploration</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/3_build_clock.html",
+    "href": "qmd/3_build_clock.html",
+    "title": "4  Build clock",
+    "section": "",
+    "text": "5 Building the epigenetic clock\nHere we build the epigenetic clock using nested cross-validation",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/1_filtering.html",
+    "href": "qmd/1_filtering.html",
+    "title": "2  Probe filtering",
+    "section": "",
+    "text": "3 Probe filtering\nOn this page, we will execute a number of steps to filter the methylation data to ensure we build the clock on a subset of CpG sites / probes with the highest quality.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Probe filtering</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/1_filtering.html#load-metadata",
+    "href": "qmd/1_filtering.html#load-metadata",
+    "title": "2  Probe filtering",
+    "section": "3.1 Load metadata",
+    "text": "3.1 Load metadata\nFirst, we will read in the metadata. This file contains the information of each sample: it’s ID, Age and Sex, as well as details about the lab work.\n\nload(file = \"../data/metadata_corrected.RData\")\n\nkbl(head(meta))\n\n\n\n\nSID\nID\nExtBasename\nAge\nSex\nSentrix_Position\nSentrix_ID\nBasename\nPlate Name\nProject\nWell Address\nRow\nCol\nSample_Well\nConcentration\nConcentration (ng/ul)\n\n\n\n\nAGM19045\nID6\n209617640015_R01C01\n12\nMale\nR01C01\n209617640015\n209617640015/209617640015_R01C01\n1\nP1\nA01\n1\n1\nA01\n65.62\n32.81000\n\n\nAGM17025\nID7\n209617640015_R03C02\n8\nMale\nR03C02\n209617640015\n209617640015/209617640015_R03C02\n1\nP1\nA02\n3\n2\nA02\n64.64\n32.32250\n\n\nAGM14051\nID8\n209617640022_R05C01\n9\nMale\nR05C01\n209617640022\n209617640022/209617640022_R05C01\n1\nP1\nA03\n5\n1\nA03\n70.90\n44.87250\n\n\nAGM20014\nID9\n209617640076_R01C01\n11\nMale\nR01C01\n209617640076\n209617640076/209617640076_R01C01\n1\nP1\nA04\n1\n1\nA04\n63.97\n31.98750\n\n\nAGM14015\nID10\n209617640076_R03C02\n8\nMale\nR03C02\n209617640076\n209617640076/209617640076_R03C02\n1\nP1\nA05\n3\n2\nA05\n104.82\n39.63500\n\n\nAGM19002\nID11\n209617640035_R05C01\n12\nMale\nR05C01\n209617640035\n209617640035/209617640035_R05C01\n1\nP1\nA06\n5\n1\nA06\n51.87\n34.57667\n\n\n\n\n\n\n# look at the distribution of data\ntable(meta$Age)\n\n\n 0  4  5  6  7  8  9 10 11 12 13 14 15 16 18 \n23  2  7  2  9 15 21 19  9 14  9  8  4  1  1 \n\ntable(meta$Sex)\n\n\nFemale   Male \n    53     91 \n\ntable(meta$Age, meta$Sex)\n\n    \n     Female Male\n  0      10   13\n  4       2    0\n  5       7    0\n  6       2    0\n  7       5    4\n  8       4   11\n  9       3   18\n  10      9   10\n  11      3    6\n  12      2   12\n  13      1    8\n  14      3    5\n  15      1    3\n  16      0    1\n  18      1    0\n\n# histogram of age\nggplot(data=meta, aes(x = Age)) + geom_histogram()\n\n`stat_bin()` using `bins = 30`. Pick better value `binwidth`.\n\n\n\n\n\n\n\n\nggplot(data=meta, aes(x = Age, fill = Sex)) + geom_histogram(position = position_dodge(), binwidth=1) +\n  scale_fill_manual(values=c(clrs[6],clrs[7]))\n\n\n\n\n\n\n\n\nAs you can see, there are more males than females, the majority of samples are from pups (age = 0) and from mid-ages (8-12 years old). Moreover, some individuals have been sampled repeatedly across their lifetime (e.g. sampled twice or three times).",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Probe filtering</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/1_filtering.html#load-idat-data",
+    "href": "qmd/1_filtering.html#load-idat-data",
+    "title": "2  Probe filtering",
+    "section": "3.2 Load IDAT data",
+    "text": "3.2 Load IDAT data\nThe probe data are stored in IDAT format. The easiest package to process this data format is SeSaMe. Each datapoint is associated with a beta value (beta = 1 = fully methylated, beta = 0 = fully unmethylated) and a p-value. The p-value indicates whether the beta value / reading is reliable. A p-value above is 0.01 is usually considered unreliable (conservative) and if you want to retain more data, you can use a p-value threshold of 0.05.\nAs beta values with high (&gt; 0.01) p-values are unreliable, we have to mask these beta values (i.e. convert to NA). To do so, we import both the unmasked beta values and the p-values for each probe:sample combination.\n\nidat_dir &lt;- \"../data/IDATs\"  # prefix / directory for all IDAT files (unfiltered)\nallprobes &lt;- read.csv(file=\"../data/chip/AllMammalMethyl_A1.sesame.csv\") # this is the data from the consortium for the probes\n\nbetas_unmasked &lt;- openSesame(idat_dir, platform = \"Mammal40\", prep=\"S\", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) \n# this openSesame function retrieves the betas from the IDAT files, using the Mammal40k array\n\npvals &lt;- openSesame(idat_dir, platform = \"Mammal40\", prep=\"S\", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) \n# this openSesame function uses the pOOBAH function to retrieve the p-values. To make sure the p-values (and not the beta values) get output, we toggle 'return.pval' to TRUE.\n\n# manually mask beta values with a p-value of &gt; 0.01\n\n# check they are aligned: rownames are in the same order\nstopifnot(all(rownames(betas_unmasked) == rownames(pvals)))\nstopifnot(all(colnames(betas_unmasked) == colnames(pvals))) # check successful\n\n# replace beta values where p &gt; 0.01 \nbetas &lt;- betas_unmasked\nbetas[pvals &gt; 0.01] &lt;- NA\n\n# add metadata #\n\n## rename the columns of the beta matrix with sample ID instead of the chip position\n\nmap &lt;- setNames(meta$SID, meta$ExtBasename)\n\ncolumns &lt;- colnames(betas)\ncolumns_new &lt;- ifelse(columns %in% names(map), map[columns], columns)\ncolnames(betas) &lt;- columns_new\n\n# same with pvals\n\ncolumns &lt;- colnames(pvals)\ncolumns_new &lt;- ifelse(columns %in% names(map), map[columns], columns)\ncolnames(pvals) &lt;- columns_new\npvals &lt;- as.data.frame(pvals)",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Probe filtering</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/1_filtering.html#remove-recaptures",
+    "href": "qmd/1_filtering.html#remove-recaptures",
+    "title": "2  Probe filtering",
+    "section": "3.3 Remove recaptures",
+    "text": "3.3 Remove recaptures\nAs we saw above, we have repeated data from the same individual across its lifetime. As it is difficult to account for such non-independence of samples (i.e. methylation differences might be unrelated to age but specific to an individual due to shared parental environment and/or genetic effects).\nTherefore, we remove the recaptures. We retain the individuals of the oldest age as this age category is least represented in the data.\n\n# for the 5 repeated individuals, keep the oldest one\nbetas &lt;- as.data.frame(betas)\n\nexclude_ids &lt;- meta[,c(\"SID\", \"ID\", \"Age\")] %&gt;% group_by(ID) %&gt;% slice_max(order_by = Age, n = 1) %&gt;% ungroup() #include the oldest samples\n\ndrop_ids &lt;- meta$SID[meta$SID %!in% exclude_ids$SID] #\"AGM16055\" \"AGM16006\" \"AGP07053\" \"AGM06119\" \"AGP96041\" \"AGM09002\" \"AGP07471\" \"AGP98003\" \"AGM03104\"\n\nbetas &lt;- betas %&gt;%\n  select(-all_of(drop_ids))\n\npvals &lt;- pvals %&gt;%\n  select(-all_of(drop_ids))\n\nAt this stage, we have 38607 probes and 135 samples in the dataset.\n\n3.3.1 Remove probes\nNot all probes perform equally well: although the clock is generic for mammalian species, not all are expected to perform well because they might not map well in the focal species. Therefore, we want to remove probes that are unreliable for some reason.\n\n3.3.1.1 Manifest\nFirst, we remove the probes that are not included in the consortium’s manifest. These are probes that are included in the array as controls.\n\nmanifest &lt;- read.csv(file=\"data/chip/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv\") \n#downloaded from https://github.com/shorvath/MammalianMethylationConsortium/tree/main/Manifests%20and%20R%20packages/mammal40%20manifests\n\nbetas &lt;- tibble::rownames_to_column(betas, var = \"Probe_ID\")\npvals &lt;- tibble::rownames_to_column(pvals, var = \"Probe_ID\")\n\nbetas_mani &lt;- subset(betas, Probe_ID %in% manifest$Probe_ID)\npvals_mani &lt;- subset(pvals, Probe_ID %in% manifest$Probe_ID)\n\n\n\n3.3.1.2 Align to reference genome\n\npacman::p_load(QuasR)\n#refgenome &lt;- \"data/refgenome/arcgaz_anc_h1.fa\"\n\n#system(\"samtools faidx data/refgenome/arcgaz_anc_h1.fa\")\n\n#manifest_probes &lt;- read.csv(\"data/chip/AllMammalMethyl_A1.sesame.csv\")\n#alignment &lt;- qAlign(manifest, genome = refgenome, bisulfite = \"undir\", alignmentParameter = \"-k 2 --strata --best -v 3\")\n\n\n\n3.3.1.3 Failing probes\nNext, we exclude probes that fail in more than 10% of all samples.\n\n# create a column that sums the number of samples that have failed (p &gt; 0.01)\n# if a beta value has failed because of p-value or because of other reasons, it will be NA. this will be used to identify a 'failed' probe\n\nbetas_mani &lt;- betas_mani %&gt;% mutate(perc_failed = rowSums(is.na(across(c(2:ncol(betas_mani))))) / # first count the number of samples that are above 0.01 (failed) and are therefore coded as NA\n                                      (ncol(betas_mani)-1)*100) # divided by the total number of columns \n\nbetas_probefilter &lt;- subset(betas_mani, perc_failed &lt; 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k\n\n#23,050 probes at this stage\n\n\n\n\n3.3.2 Remove failing samples\nSimilarly, some samples might fail due to unknown reasons. This could be due to a poor quality or inadequate quantity of DNA, for example. We therefore next exclude samples that have failed in more than 30% of the probes, using a similar approach to above\n\n#### exclude samples that have &gt;30% failed probes ####\nbetas_probefilter_t &lt;- t(betas_probefilter[,-ncol(betas_probefilter)]) #transpose\n\ncolnames(betas_probefilter_t) &lt;- betas_probefilter_t[1,] #probe names as col names\n\nbetas_probefilter_t &lt;- as.data.frame(betas_probefilter_t[-1,])\n\nbetas_probefilter_t[,c(1:ncol(betas_probefilter_t))] &lt;- lapply(betas_probefilter_t[,c(1:ncol(betas_probefilter_t))], as.numeric) #all numbers are characters, make numeric\n\nbetas_probefilter_t &lt;- betas_probefilter_t %&gt;% mutate(perc_failed = rowSums(is.na(across(c(1:ncol(betas_probefilter_t))))) / # first count the number of samples that are above 0.01 (failed)\n                                              (ncol(betas_probefilter_t)-1)*100) # divided by the total number of columns \n\nbetas_samplefilter &lt;- subset(betas_probefilter_t, perc_failed &lt;= 30) # only keep samples with &lt; 30% failed probes\n\nexcluded_samples &lt;- rownames(subset(betas_probefilter_t, perc_failed &gt; 30)) \n\n# only keep samples with &lt; 30% failed probes\n#\"AGM19045\" \"AGF94081\" \"AGP02098\" \"AGF94042\"\n\nbetas_filtered &lt;- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)\n\nbetas_filtered &lt;- tibble::rownames_to_column(as.data.frame(betas_filtered), var = \"Probe_ID\")\n\nAfter all these filtering steps, we end up with 24551 probes and 131 samples.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Probe filtering</span>"
+    ]
+  }
+]

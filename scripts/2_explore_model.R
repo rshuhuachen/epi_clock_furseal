@@ -19,7 +19,7 @@ load(file = "data/metadata_corrected.RData")
 
 # do manual: make a huge data frame that is long: one col for sample, one for probe, one for value (beta)
 betas_long <- betas_filtered %>%
-  pivot_longer(
+  tidyr::pivot_longer(
   cols = -Probe_ID,          # everything except the probe column
   names_to = "SID",
   values_to = "beta"
@@ -31,7 +31,8 @@ betas_long <- betas_long %>% mutate(mval = log2(beta / (1 - beta)))
 
 ### build linear model to look at batch effects
 
-summary(lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long)) # no effect
+lmerbatch <- lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long) # no effect
+save(lmerbatch, file="output/preprocess/lmer_batch_effect.RData")
 
 table(meta$Project, meta$Sex)
 
@@ -208,5 +209,3 @@ age_cpgs <- subset(out_lmer, sig_age == "sig") #11,764 cpgs
 age_cpgs <- age_cpgs %>% select(probe_id)
 save(age_cpgs, file = "output/preprocess/Probe_IDs_age_affected.RData")
 
-
-### Descriptive: look at CpG site changes at those with repeated samples ####
