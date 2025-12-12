@@ -44,7 +44,7 @@ As you can see, there are more males than females, the majority of samples are f
 
 The probe data are stored in IDAT format. The easiest package to process this data format is SeSaMe. Each datapoint is associated with a beta value (beta = 1 = fully methylated, beta = 0 = fully unmethylated) and a p-value. The p-value indicates whether the beta value / reading is reliable. A p-value above is 0.01 is usually considered unreliable (conservative) and if you want to retain more data, you can use a p-value threshold of 0.05.
 
-As beta values with high (> 0.01) p-values are unreliable, we have to mask these beta values (i.e. convert to NA). To do so, we import both the unmasked beta values and the p-values for each probe:sample combination.
+As beta values with high (\> 0.01) p-values are unreliable, we have to mask these beta values (i.e. convert to NA). To do so, we import both the unmasked beta values and the p-values for each probe:sample combination.
 
 ```{r load betas, echo=T, eval=F}
 idat_dir <- "../data/IDATs"  # prefix / directory for all IDAT files (unfiltered)
@@ -120,6 +120,7 @@ At this stage, we have `{r} nrow(betas)` probes and `{r} ncol(betas)` samples in
 Not all probes perform equally well: although the clock is generic for mammalian species, not all are expected to perform well because they might not map well in the focal species. Therefore, we want to remove probes that are unreliable for some reason.
 
 #### Manifest
+
 First, we remove the probes that are not included in the consortium's manifest. These are probes that are included in the array as controls.
 
 ```{r remove manifest controls, echo=T, eval=F}
@@ -164,7 +165,6 @@ betas_probefilter <- subset(betas_mani, perc_failed < 10) # only keep those that
 #23,050 probes at this stage
 ```
 
-
 ### Remove failing samples
 
 Similarly, some samples might fail due to unknown reasons. This could be due to a poor quality or inadequate quantity of DNA, for example. We therefore next exclude samples that have failed in more than 30% of the probes, using a similar approach to above
@@ -193,9 +193,9 @@ betas_filtered <- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpos
 
 betas_filtered <- tibble::rownames_to_column(as.data.frame(betas_filtered), var = "Probe_ID")
 ```
+
 ```{r load filtered data, eval=T, echo=F}
 load(file = "../data/preprocessed/betas_filtered.RData")
 ```
 
 After all these filtering steps, we end up with `r nrow(betas_filtered)` probes and `r ncol(betas_filtered)-1` samples.
-
