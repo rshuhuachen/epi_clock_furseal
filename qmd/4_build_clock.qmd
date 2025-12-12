@@ -8,4 +8,74 @@ editor: visual
 
 Here we build the epigenetic clock using nested cross-validation.
 
+## Background
+The goal for building an epigenetic clock is to select a subset of CpG sites that are predictive of age. To do so, a model will be built and two hyperparameters need to be defined which tune what CpG sites to select, which will ultimately define model performance and accuracy. These two hyperparameters are alpha and lambda.
+
+### Alpha
+There are two approaches that can be used to regulate the process of selecting CpG sites:
+
+- LASSO: this produces a model that selects few CpG sites: if CpG sites are correlated it will only select the most predictive ones, and it is strict in its penalty. The alpha parameter in the model will be set to 1 to apply LASSO
+- Ridge: in this approach, many features (CpG sites) are retained, but their effect sizes get reduced (shrunk coefficients). In other words, the ridge penalty shrinks the coefficients of correlated predictors towards each other. For ridge, alpha = 0. This results in higher stability.
+
+LASSO and Ridge are two types of penalties that can be given to the epigenetic clock. 𝛼=1 is lasso regression and 𝛼=0 is ridge regression. Commonly, alpha will be set between 0 - 1 in an "elastic net" model to make a compromise: an intermediate value mixes LASSO and ridge, and thus balances sparsity with stability.
+
+What is important is that the cv.glmnet function only internally cross-validates lambda, not alpha. Commonly, users iterate over different values of alpha and run cv.glmnet multiple times for different alpha values. However, the vignette for glmnet shows an example how you can use the `foldid` argument to select which observation is assigned to each fold. I think (but not sure) this is critical: if you use different folds for different sets of alpha, your results will be more difficult to compare as you cannot distinguish whether model performance differs due to different folds (different internal training:testing datasets) or due to different alphas. 
+
+### Lambda
+In addition, the lambda parameter needs to be defined which determines the strength of regularization i.e. how strong the penalty is. Large lambdas indicate strong shrinkage: many coefficients will be put to 0, whereas a lower lambda will keep more coefficients and you will have a larger set of CpG sites used to build the model. 
+
+cv.glmnet gives two recommended choices for lambda: lambda.min which has the lowest minimum cross-validated error (more CpGs, higher accuracy, more risk of overfitting) and lambda.1se which is the largest lambda within 1SE of the minimum error, which results in a simpler, smaller clock which could be less accurate. 
+
+## Hyperparameter tuning
+Commonly, you try to choose the best combination of alpha and lambda that results in the most predictive epigenetic clock (i.e. best correlation between epigenetic and chronological age, lowest residuals). You do this by iterating over different values of alpha and lambda, and by then comparing the model performance metrics. This is what cv.glmnet does, it tries many different values of lambda and alpha, for each value it fits the elastic-net model on part of the data, predicts the left-out samples and measures prediction error, and repeats this for all lambda values and chooses the lambda with the lowest prediction error. This is 'internal cross validation' - to choose the best hyperparameters. However, it will not give to 'external cross-validation' i.e. MSE, R2, etc.
+
+To test how well the model performs (externally), you need to split your data into a training and testing dataset. One way to do this is only once: you split into e.g. 70:30 testing:training data, estimate the coefficients (i.e. which CpG sites contribute to the model and how much) and measure performance based on the subset of the data that you excluded (holdout set). However, this approach is prone to bias, especially in smaller datasets. In other words, the model will be very dependent on which samples were included in the testing dataset.
+
+One way to overcome this barrier is by using leave-one-out-cross-validation (LOOCV): you check how the model keeps performing when you leave one sample out of the testing dataset, iteratively over all samples. This is done on a fixed CpG model, and only done to estimate the unbiased prediction error. This means that optimising which CpG sites are selected is not what LOOCV is built for - CpG sites are chosen once. To ensure the CpG site selection is done unbiased and reliably, you could use a more optimal way by performing nested cross validation (nested CV).
+
+## Nested CV
+In a nested CV approach, you have two loops: an outer and an inner loop. In the outer loops, you iterate over different training and testing datasets. In the inner loop, you try different alphas and lambdas on the training data and for each loop, you pick the best alpha and lambda. Within the inner loop, you then evaluate on the outer held-out fold - data that wasn't used to tune the clock - and evaluate its performance. You then get 10 unbiased performance estimates. By looking at the mean or median lambda/alpha values, you can then build a final model using all data which is used to build the final set of coefficients (but NOT to evaluate the model).
+
+## Data imputation
+glmnet cannot handle NAs, so either data points with NA's need to be removed (can cause big data loss) or you impute the data. Commonly, you would replace NAs with the mean beta value for that probe. However, it is critical to base this imputed value on the training dataset only to avoid leakage. This therefore needs to be done within each outer loop when applying nested CV
+
+## Feature selection
+To optimise model performance and to make it easier to select relevant CpG sites, you can use feature selection. You can build a model that assesses whether a CpG site is linked to age (e.g. lm(methylation ~ age)) and only include age-sensitive CpG sites when building the model. Again, it is critical to do this based on the training dataset only, so this needs to be done within each outer loop.
+
+## Sex-specificity 
+As seen in the previous chapter, many CpG sites in the fur seal data set are sex-specific and sex might even interact with age. The easiest way to account for this variance is by building a sex-specific epigenetic clock. 
+
 To do within the function: impute, pre-select age-sensitive CpGs only (feature selection)
+
+## Repeated samples
+Quick note on repeated samples: as seen in the data filtering step, there are samples from the same individuals over time. This cannot be used as training:testing as it will inflate the model. These samples can therefore only be used descriptively.
+
+## Avoiding data leakage
+Even though epigenetic clock models do it, you should not use the full dataset to tune hyperparameters. For example, people use the full dataset to tune alpha and lambda, and then use these optimal values to train the full model and perform LOOCV. This is NOT what should be done according to machine learning, as it means that all samples contributed to developing the model and therefore it is not an independent assessment of its performance. In a true LOOCV, the tuning is not affected by the left-out sample. The model has indirectly 'seen' every sample before predicting it, leading to overly optimistic error estimates (known as "double-dipping" or "data leakage via pre-tuning").
+
+Ideally, you perform nested cross-validation where each outer loop holds out a sample or fold for final performance evaluation, and the inner loop tunes hyperparameters only on the training folds. This way, the test sample plays no role in choosing hyperparameters and the performance estimates are not biased by this left-out sample or fold. 
+
+https://jmlr.org/beta/papers/v11/cawley10a.html? -> using the same data to tune hyperparameters and then estimate performance leads to optimistic bias and that performance estimates can be inflated when the model selection step isn’t isolated from performance evaluation.
+"Using the same data to tune and evaluate model performance leads to selection bias and optimistic performance estimates."
+
+Consequence: the predictive procedure is still fine, the models do work well in practice, but the performance metrics (MAE/R2) are optimistic
+
+## What is problematic
+LOOCV is done before hyperparameter tuning
+Optimal alpha's are tested using different folds
+Paper on LOOCV https://jmlr.org/papers/volume11/cawley10a/cawley10a.pdf
+https://www.researchgate.net/profile/Daniel-Berrar/publication/324701535_Cross-Validation/links/5cb4209c92851c8d22ec4349/Cross-Validation.pdf
+
+Tutorial on nested CV
+https://machinelearningmastery.com/nested-cross-validation-for-machine-learning-with-python/
+
+```{r LOOCV}
+
+# to iterate over alpha's
+foldid <- sample(1:10, size = length(y), replace = TRUE)
+cv1  <- cv.glmnet(x, y, foldid = foldid, alpha = 1)
+cv.5 <- cv.glmnet(x, y, foldid = foldid, alpha = 0.5)
+cv0  <- cv.glmnet(x, y, foldid = foldid, alpha = 0)
+
+```
+
