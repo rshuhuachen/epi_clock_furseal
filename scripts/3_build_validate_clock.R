@@ -21,7 +21,7 @@ load(file = "data/metadata_corrected.RData")
 # two penalties: 
 # lasso, selects a small # of cpgs
 # ridge: keeps correlated predictors but reduces their effect size
-# alpha = 1 then lesso, alpha = 0 then ridge. 
+# alpha = 1 then lasso, alpha = 0 then ridge. 
 # Strength of shrinkage with lambda
 
 set.seed(1908)
@@ -36,11 +36,13 @@ samples <- meta[match(rownames(matrix), meta$SID), ]
 # x = CpG numeric matrix
 # there are NA's for beta values with p > 0.05, but cv.glmnet requires complete data
 # we will therefore impute NA values by replacing the NA with the mean of nonmissing values
-col_means <- apply(matrix, 2, function(x) mean(x, na.rm = TRUE))
 
-for(i in 1:ncol(matrix)) {
-  matrix[is.na(matrix[,i]), i] <- col_means[i]
-}
+### nooooo bc data leakage
+# col_means <- apply(matrix, 2, function(x) mean(x, na.rm = TRUE))
+# 
+# for(i in 1:ncol(matrix)) {
+#   matrix[is.na(matrix[,i]), i] <- col_means[i]
+# }
 
 x <- as.matrix(matrix)
 
@@ -88,6 +90,14 @@ nrow(fit$final_coef) # n = 92 CpGs, variables with coef shrunk to 0 are removed
 ggplot(fit$output, aes(x = testy, y = predy)) + geom_point()+ geom_smooth(method='lm')
 
 save(fit, file = "output/nested_cv_simpleclock.RData")
+
+# collect summary
+sum_fit <- t(data.frame(as.data.frame(fit$summary)))
+sum_fit <- cbind(sum_fit, data.frame(model = "simple",
+                                             n_cpg = nrow(fit$final_coef),
+                                             alpha = as.vector(fit$final_param["alpha"]),
+                                             lambda = as.vector(fit$final_param["lambda"])))
+sum_fit <- sum_fit %>% relocate(model, .before=RMSE)
 
 # plot prediction
 prediction <- as.data.frame(fit$output)
@@ -153,6 +163,14 @@ ggplot(fit_sex$output, aes(x = testy, y = predy)) + geom_point()+ geom_smooth(me
 
 save(fit_sex, file = "output/nested_cv_sex_pf.RData")
 
+# collect summary
+sum_fit_sex <- t(data.frame(as.data.frame(fit_sex$summary)))
+sum_fit_sex <- cbind(sum_fit_sex, data.frame(model = "pf_sex",
+                                                   n_cpg = nrow(fit_sex$final_coef),
+                                                   alpha = as.vector(fit_sex$final_param["alpha"]),
+                                                   lambda = as.vector(fit_sex$final_param["lambda"])))
+sum_fit_sex <- sum_fit_sex %>% relocate(model, .before=RMSE)
+
 # plot prediction
 prediction_sex <- as.data.frame(fit_sex$output)
 prediction_sex <- tibble::rownames_to_column(prediction_sex, var = "SID")
@@ -167,10 +185,12 @@ summary(lm(residual ~ Sex, data = out_samples_sex)) # not significant
 
 ### Third models: per sex ####
 males <- meta$SID[which(meta$Sex=="Male")]
+females <- meta$SID[which(meta$Sex=="Female")]
+
 matrix_male <-matrix %>%
-  select(all_of(males))
+  filter(rownames(matrix) %in% males) #n = 81
 matrix_female <-matrix %>%
-  select(-all_of(males))
+  filter(rownames(matrix) %in% females) # n = 50
 
 samples_male <- meta[match(rownames(matrix_male), meta$SID), ]
 samples_female <- meta[match(rownames(matrix_female), meta$SID), ]
@@ -180,5 +200,142 @@ y_male <- as.numeric(samples_male$Age)
 
 x_female <- as.matrix(matrix_female)
 y_female <- as.numeric(samples_female$Age)
-# y = chronological age (could consider a transformation)
 
+##### Model females ####
+
+# use nested.cv
+fit_female <- nestcv.glmnet(y_female, x_female, alphaSet = 1:10 / 10)
+fit_female$final_param # lambda = 0.04, alpha = 0.1
+fit_female$summary
+# RMSE     R.squared   Pearson.r^2           MAE   
+# 2.5834        0.6788        0.6826        1.9072    
+
+nrow(fit_female$final_coef) # n = 209 CpGs
+
+ggplot(fit_female$output, aes(x = testy, y = predy)) + geom_point()+ geom_smooth(method='lm')
+
+save(fit_female, file = "output/nested_cv_females.RData")
+
+# collect summary
+sum_fit_female <- t(data.frame(as.data.frame(fit_female$summary)))
+sum_fit_female <- cbind(sum_fit_female, data.frame(model = "female_only",
+                                               n_cpg = nrow(fit_female$final_coef),
+                                               alpha = as.vector(fit_female$final_param["alpha"]),
+                                               lambda = as.vector(fit_female$final_param["lambda"])))
+sum_fit_female <- sum_fit_female %>% relocate(model, .before=RMSE)
+
+##### Model males ####
+
+# use nested.cv
+fit_male <- nestcv.glmnet(y_male, x_male, alphaSet = 1:10 / 10)
+fit_male$final_param # lambda = 0.37, alpha = 1.0
+fit_male$summary
+# RMSE     R.squared   Pearson.r^2           MAE   
+# 2.1048        0.7196        0.7212        1.5959    
+
+nrow(fit_male$final_coef) # n = 25 CpGs
+
+ggplot(fit_male$output, aes(x = testy, y = predy)) + geom_point()+ geom_smooth(method='lm')
+
+save(fit_male, file = "output/nested_cv_males.RData")
+
+# collect summary
+sum_fit_male <- t(data.frame(as.data.frame(fit_male$summary)))
+sum_fit_male <- cbind(sum_fit_male, data.frame(model = "male_only",
+                                             n_cpg = nrow(fit_male$final_coef),
+                                             alpha = as.vector(fit_male$final_param["alpha"]),
+                                             lambda = as.vector(fit_male$final_param["lambda"])))
+sum_fit_male <- sum_fit_male %>% relocate(model, .before=RMSE)
+
+#### Repeat but on subsetted probes only ####
+
+matrix_sub <- as.data.frame(t(betas_filtered_onlysig[,-1]))
+colnames(matrix_sub) <- betas_filtered_onlysig$Probe_ID
+samples_sub <- meta[match(rownames(matrix_sub), meta$SID), ]
+
+# imputation
+col_means_sub <- apply(matrix_sub, 2, function(x) mean(x, na.rm = TRUE))
+
+for(i in 1:ncol(matrix_sub)) {
+  matrix_sub[is.na(matrix_sub[,i]), i] <- col_means[i]
+}
+
+x_sub <- as.matrix(matrix_sub)
+
+# y = chronological age (could consider a transformation)
+y_sub <- as.numeric(samples_sub$Age)
+
+# fit model
+fit_sub <- nestcv.glmnet(y_sub, x_sub, alphaSet = 1:10 / 10)
+fit_sub$final_param # lambda = 0.62, alpha = 0.1, this is the 'final mean best lambda and alpha from each fold'
+fit_sub$summary
+# RMSE     R.squared   Pearson.r^2           MAE   
+# 2.3694        0.7004        0.7016        1.8232    
+
+nrow(fit_sub$final_coef) # n = 225 CpGs, variables with coef shrunk to 0 are removed
+
+ggplot(fit_sub$output, aes(x = testy, y = predy)) + geom_point()+ geom_smooth(method='lm')
+
+save(fit_sub, file = "output/nested_cv_onlysig.RData")
+
+# collect summary
+sum_fit_sub <- t(data.frame(as.data.frame(fit_sub$summary)))
+sum_fit_sub <- cbind(sum_fit_sub, data.frame(model = "subset_sig_age",
+                                             n_cpg = nrow(fit_sub$final_coef),
+                                             alpha = as.vector(fit_sub$final_param["alpha"]),
+                                             lambda = as.vector(fit_sub$final_param["lambda"])))
+sum_fit_sub <- sum_fit_sub %>% relocate(model, .before=RMSE)
+
+### Collect summary of all models ####
+
+sum_fits <- rbind(sum_fit, sum_fit_sex, sum_fit_female, sum_fit_male, sum_fit_sub)
+rownames(sum_fits) <- NULL
+
+write.csv(sum_fits, file = "output/summary_fits_cvnested.csv", quote=F, row.names = F)
+
+
+
+##### Redo: full function to do nested cross-validation, internally impute data, internally select only cpgs with age effects #####
+source("scripts/function_nested_glmnet_preselection.R")
+
+# redo from above to use 'non-imputed' data
+matrix <- as.data.frame(t(betas_filtered[,-1]))
+colnames(matrix) <- betas_filtered$Probe_ID
+samples <- meta[match(rownames(matrix), meta$SID), ]
+
+x <- as.matrix(matrix)
+
+# y = chronological age (could consider a transformation)
+y <- as.numeric(samples$Age)
+
+out <- run_nested_with_prefilter_and_imputation(x, y, preselect_method = c("pval"), preselect_p = 0.01,
+                                                preselect_N = 5000, alphas = seq(0.05, 1, 0.05),
+                                                outer_folds = 10, inner_folds = 10)
+
+
+#### seperate per sex ####
+males <- meta$SID[which(meta$Sex=="Male")]
+females <- meta$SID[which(meta$Sex=="Female")]
+
+matrix_male <-matrix %>%
+  filter(rownames(matrix) %in% males) #n = 81
+matrix_female <-matrix %>%
+  filter(rownames(matrix) %in% females) # n = 50
+
+samples_male <- meta[match(rownames(matrix_male), meta$SID), ]
+samples_female <- meta[match(rownames(matrix_female), meta$SID), ]
+
+x_male <- as.matrix(matrix_male)
+y_male <- as.numeric(samples_male$Age)
+
+x_female <- as.matrix(matrix_female)
+y_female <- as.numeric(samples_female$Age)
+
+out_male <- run_nested_with_prefilter_and_imputation(x_male, y_male, preselect_method = c("pval"), preselect_p = 0.01,
+                                                preselect_N = 5000, alphas = seq(0.05, 1, 0.05),
+                                                outer_folds = 10, inner_folds = 10)
+
+final_male
+out_female <- run_nested_with_prefilter_and_imputation(x_female, y_female, preselect_method = c("pval"), preselect_p = 0.01,
+                                                       preselect_N = 5000, alphas = seq(0.05, 1, 0.05),
+                                                       outer_folds = 10, inner_folds = 10)
