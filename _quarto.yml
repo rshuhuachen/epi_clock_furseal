@@ -12,7 +12,8 @@ book:
     - index.qmd
     - qmd/1_filtering.qmd
     - qmd/2_exploration.qmd
-    - qmd/3_build_clock.qmd
+    - qmd/3_sex_age_effect.qmd
+    - qmd/4_build_clock.qmd
   navbar:
     search: true
 

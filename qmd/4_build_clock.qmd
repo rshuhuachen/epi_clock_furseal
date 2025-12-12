@@ -1,0 +1,11 @@
+---
+title: "Build clock"
+format: html
+editor: visual
+---
+
+# Building the epigenetic clock
+
+Here we build the epigenetic clock using nested cross-validation.
+
+To do within the function: impute, pre-select age-sensitive CpGs only (feature selection)

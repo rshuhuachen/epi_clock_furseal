@@ -1,9 +1,0 @@
----
-title: "Build clock"
-format: html
-editor: visual
----
-
-# Building the epigenetic clock
-
-Here we build the epigenetic clock using nested cross-validation

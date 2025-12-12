@@ -31,11 +31,12 @@ betas_long <- betas_long %>% mutate(mval = log2(beta / (1 - beta)))
 ### build linear model to look at batch effects
 
 # 'Project' = batch
-lmer_batch <- lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long) 
+lmerbatch <- lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long) 
 ```
 ```{r batch model, eval=T, echo=T}
+pacman::p_load(tidyverse)
 load(file="../output/preprocess/lmer_batch_effect.RData")
-summary(lmer_batch)
+summary(lmerbatch)
 ```
 
 There appear to be no batch effects, although the samples are not equally distributed in terms of age and sex across the batches.
@@ -46,7 +47,7 @@ Principal component analysis (PCA) can be used to identify potential outlier sam
 
 ```{r pca, eval=T, echo=T}
 load(file = "../data/preprocessed/betas_filtered.RData") # filtered beta
-load(file = "data/metadata_corrected.RData")  # metadata
+load(file = "../data/metadata_corrected.RData")  # metadata
 
 #### PCA to identify sample outliers and to look for batch and sex effects ####
 

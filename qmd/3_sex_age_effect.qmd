@@ -6,9 +6,9 @@ editor: visual
 
 # Testing for sex and age effects
 
-CpG sites may differ in their methylation due to sex and age effects. To explore this potential, we build linear models per CpG site / probe to quantify how methylation differs among sexes and ages, and to identify whether there are interactions between sex and age.
+CpG sites may differ in their methylation due to biological sex and age effects. To explore this potential, we build linear models per CpG site / probe to quantify how methylation differs among sexes and ages, and to identify whether there are interactions between sex and age.
 
-```{r setup, eval=F, echo=F}
+```{r setup, eval=T, echo=F}
 # packages
 pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, ggplot2, lme4)
 
@@ -43,7 +43,13 @@ list_betas <- betas_long %>% group_split(Probe_ID)
 
 ## load function that tests for age and sex effects
 ### run the model in parallel per CpG site (list item)
-source("../scripts/2b_function_modelpercpg.R")
+source("../scripts/2b_function_modelpercpg.R") 
+
+# this builds three models: 
+# m_value ~ age
+# m_value ~ sex
+# m_value ~ age*sex
+# and returns the model outputs
 
 out_lmer_raw <- parallel::mclapply(list_betas, function_model_lmer, mc.cores=8) 
 
@@ -71,6 +77,7 @@ out_lmer <- out_lmer %>% mutate(sig_age = case_when(age_qval < 0.05 ~ "sig", TRU
                                 sig_sex_inter = case_when(sex_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
                                 sig_inter = case_when(inter_qval < 0.05 ~ "sig", TRUE ~ "nonsig"))
 
+
 # make volcano plots
 ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
@@ -91,6 +98,7 @@ volcano_sex
 # how many are significant?
 summary(as.factor(out_lmer$sig_age))
 summary(as.factor(out_lmer$sig_sex))
+summary(as.factor(out_lmer$sig_inter))
 
 # some examples of raw plots
 ggplot(subset(betas_long, Probe_ID == "cg12206159"),
@@ -118,4 +126,14 @@ ggplot(subset(betas_long, Probe_ID == "cg21329721"),
 age_cpgs <- subset(out_lmer, sig_age == "sig") #11,764 cpgs
 age_cpgs <- age_cpgs %>% select(probe_id)
 ```
+
+As we can see, a large proportion of probes is affected by sex and the interaction between sex and age. More specifically, `r round(nrow(subset(out_lmer, sig_sex == "sig"))/nrow(out_lmer)*100,2)`% of samples were affected by sex, and `r round(nrow(subset(out_lmer, sig_sex == "sig"))/nrow(out_lmer)*100,2)`% of CpG sites had a significant interaction of age and sex.
+
+It therefore appears that biological ageing is different among the sexes.
+
+There are different ways to deal with this in the epigenetic clock:
+
+- Option 1: run the models on the residuals of methylation ~ sex which accounts for sex-specific intercepts, but not for interactions
+- Option 2: include sex as a fixed effect in the model by including it as a penalising factor, but this does not account for CpG-specific patterns
+- Option 3: build separate epigenetic clocks
 
