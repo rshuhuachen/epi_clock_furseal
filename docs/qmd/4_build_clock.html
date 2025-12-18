@@ -20,6 +20,40 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -145,7 +179,22 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#building-the-epigenetic-clock" id="toc-building-the-epigenetic-clock" class="nav-link active" data-scroll-target="#building-the-epigenetic-clock"><span class="header-section-number">6</span> Building the epigenetic clock</a></li>
+  <li><a href="#building-the-epigenetic-clock" id="toc-building-the-epigenetic-clock" class="nav-link active" data-scroll-target="#building-the-epigenetic-clock"><span class="header-section-number">6</span> Building the epigenetic clock</a>
+  <ul class="collapse">
+  <li><a href="#background" id="toc-background" class="nav-link" data-scroll-target="#background"><span class="header-section-number">6.1</span> Background</a>
+  <ul class="collapse">
+  <li><a href="#alpha" id="toc-alpha" class="nav-link" data-scroll-target="#alpha"><span class="header-section-number">6.1.1</span> Alpha</a></li>
+  <li><a href="#lambda" id="toc-lambda" class="nav-link" data-scroll-target="#lambda"><span class="header-section-number">6.1.2</span> Lambda</a></li>
+  </ul></li>
+  <li><a href="#hyperparameter-tuning" id="toc-hyperparameter-tuning" class="nav-link" data-scroll-target="#hyperparameter-tuning"><span class="header-section-number">6.2</span> Hyperparameter tuning</a></li>
+  <li><a href="#nested-cv" id="toc-nested-cv" class="nav-link" data-scroll-target="#nested-cv"><span class="header-section-number">6.3</span> Nested CV</a></li>
+  <li><a href="#data-imputation" id="toc-data-imputation" class="nav-link" data-scroll-target="#data-imputation"><span class="header-section-number">6.4</span> Data imputation</a></li>
+  <li><a href="#feature-selection" id="toc-feature-selection" class="nav-link" data-scroll-target="#feature-selection"><span class="header-section-number">6.5</span> Feature selection</a></li>
+  <li><a href="#sex-specificity" id="toc-sex-specificity" class="nav-link" data-scroll-target="#sex-specificity"><span class="header-section-number">6.6</span> Sex-specificity</a></li>
+  <li><a href="#repeated-samples" id="toc-repeated-samples" class="nav-link" data-scroll-target="#repeated-samples"><span class="header-section-number">6.7</span> Repeated samples</a></li>
+  <li><a href="#avoiding-data-leakage" id="toc-avoiding-data-leakage" class="nav-link" data-scroll-target="#avoiding-data-leakage"><span class="header-section-number">6.8</span> Avoiding data leakage</a></li>
+  <li><a href="#what-is-problematic" id="toc-what-is-problematic" class="nav-link" data-scroll-target="#what-is-problematic"><span class="header-section-number">6.9</span> What is problematic</a></li>
+  </ul></li>
   </ul>
 </nav>
     </div>
@@ -174,9 +223,73 @@ ul.task-list li input[type="checkbox"] {
 <section id="building-the-epigenetic-clock" class="level1" data-number="6">
 <h1 data-number="6"><span class="header-section-number">6</span> Building the epigenetic clock</h1>
 <p>Here we build the epigenetic clock using nested cross-validation.</p>
+<section id="background" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="background"><span class="header-section-number">6.1</span> Background</h2>
+<p>The goal for building an epigenetic clock is to select a subset of CpG sites that are predictive of age. To do so, a model will be built and two hyperparameters need to be defined which tune what CpG sites to select, which will ultimately define model performance and accuracy. These two hyperparameters are alpha and lambda.</p>
+<section id="alpha" class="level3" data-number="6.1.1">
+<h3 data-number="6.1.1" class="anchored" data-anchor-id="alpha"><span class="header-section-number">6.1.1</span> Alpha</h3>
+<p>There are two approaches that can be used to regulate the process of selecting CpG sites:</p>
+<ul>
+<li>LASSO: this produces a model that selects few CpG sites: if CpG sites are correlated it will only select the most predictive ones, and it is strict in its penalty. The alpha parameter in the model will be set to 1 to apply LASSO</li>
+<li>Ridge: in this approach, many features (CpG sites) are retained, but their effect sizes get reduced (shrunk coefficients). In other words, the ridge penalty shrinks the coefficients of correlated predictors towards each other. For ridge, alpha = 0. This results in higher stability.</li>
+</ul>
+<p>LASSO and Ridge are two types of penalties that can be given to the epigenetic clock. 𝛼=1 is lasso regression and 𝛼=0 is ridge regression. Commonly, alpha will be set between 0 - 1 in an “elastic net” model to make a compromise: an intermediate value mixes LASSO and ridge, and thus balances sparsity with stability.</p>
+<p>What is important is that the cv.glmnet function only internally cross-validates lambda, not alpha. Commonly, users iterate over different values of alpha and run cv.glmnet multiple times for different alpha values. However, the vignette for glmnet shows an example how you can use the <code>foldid</code> argument to select which observation is assigned to each fold. I think (but not sure) this is critical: if you use different folds for different sets of alpha, your results will be more difficult to compare as you cannot distinguish whether model performance differs due to different folds (different internal training:testing datasets) or due to different alphas.</p>
+</section>
+<section id="lambda" class="level3" data-number="6.1.2">
+<h3 data-number="6.1.2" class="anchored" data-anchor-id="lambda"><span class="header-section-number">6.1.2</span> Lambda</h3>
+<p>In addition, the lambda parameter needs to be defined which determines the strength of regularization i.e.&nbsp;how strong the penalty is. Large lambdas indicate strong shrinkage: many coefficients will be put to 0, whereas a lower lambda will keep more coefficients and you will have a larger set of CpG sites used to build the model.</p>
+<p>cv.glmnet gives two recommended choices for lambda: lambda.min which has the lowest minimum cross-validated error (more CpGs, higher accuracy, more risk of overfitting) and lambda.1se which is the largest lambda within 1SE of the minimum error, which results in a simpler, smaller clock which could be less accurate.</p>
+</section>
+</section>
+<section id="hyperparameter-tuning" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="hyperparameter-tuning"><span class="header-section-number">6.2</span> Hyperparameter tuning</h2>
+<p>Commonly, you try to choose the best combination of alpha and lambda that results in the most predictive epigenetic clock (i.e.&nbsp;best correlation between epigenetic and chronological age, lowest residuals). You do this by iterating over different values of alpha and lambda, and by then comparing the model performance metrics. This is what cv.glmnet does, it tries many different values of lambda and alpha, for each value it fits the elastic-net model on part of the data, predicts the left-out samples and measures prediction error, and repeats this for all lambda values and chooses the lambda with the lowest prediction error. This is ‘internal cross validation’ - to choose the best hyperparameters. However, it will not give to ‘external cross-validation’ i.e.&nbsp;MSE, R2, etc.</p>
+<p>To test how well the model performs (externally), you need to split your data into a training and testing dataset. One way to do this is only once: you split into e.g.&nbsp;70:30 testing:training data, estimate the coefficients (i.e.&nbsp;which CpG sites contribute to the model and how much) and measure performance based on the subset of the data that you excluded (holdout set). However, this approach is prone to bias, especially in smaller datasets. In other words, the model will be very dependent on which samples were included in the testing dataset.</p>
+<p>One way to overcome this barrier is by using leave-one-out-cross-validation (LOOCV): you check how the model keeps performing when you leave one sample out of the testing dataset, iteratively over all samples. This is done on a fixed CpG model, and only done to estimate the unbiased prediction error. This means that optimising which CpG sites are selected is not what LOOCV is built for - CpG sites are chosen once. To ensure the CpG site selection is done unbiased and reliably, you could use a more optimal way by performing nested cross validation (nested CV).</p>
+</section>
+<section id="nested-cv" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="nested-cv"><span class="header-section-number">6.3</span> Nested CV</h2>
+<p>In a nested CV approach, you have two loops: an outer and an inner loop. In the outer loops, you iterate over different training and testing datasets. In the inner loop, you try different alphas and lambdas on the training data and for each loop, you pick the best alpha and lambda. Within the inner loop, you then evaluate on the outer held-out fold - data that wasn’t used to tune the clock - and evaluate its performance. You then get 10 unbiased performance estimates. By looking at the mean or median lambda/alpha values, you can then build a final model using all data which is used to build the final set of coefficients (but NOT to evaluate the model).</p>
+</section>
+<section id="data-imputation" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="data-imputation"><span class="header-section-number">6.4</span> Data imputation</h2>
+<p>glmnet cannot handle NAs, so either data points with NA’s need to be removed (can cause big data loss) or you impute the data. Commonly, you would replace NAs with the mean beta value for that probe. However, it is critical to base this imputed value on the training dataset only to avoid leakage. This therefore needs to be done within each outer loop when applying nested CV</p>
+</section>
+<section id="feature-selection" class="level2" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="feature-selection"><span class="header-section-number">6.5</span> Feature selection</h2>
+<p>To optimise model performance and to make it easier to select relevant CpG sites, you can use feature selection. You can build a model that assesses whether a CpG site is linked to age (e.g.&nbsp;lm(methylation ~ age)) and only include age-sensitive CpG sites when building the model. Again, it is critical to do this based on the training dataset only, so this needs to be done within each outer loop.</p>
+</section>
+<section id="sex-specificity" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="sex-specificity"><span class="header-section-number">6.6</span> Sex-specificity</h2>
+<p>As seen in the previous chapter, many CpG sites in the fur seal data set are sex-specific and sex might even interact with age. The easiest way to account for this variance is by building a sex-specific epigenetic clock.</p>
 <p>To do within the function: impute, pre-select age-sensitive CpGs only (feature selection)</p>
+</section>
+<section id="repeated-samples" class="level2" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="repeated-samples"><span class="header-section-number">6.7</span> Repeated samples</h2>
+<p>Quick note on repeated samples: as seen in the data filtering step, there are samples from the same individuals over time. This cannot be used as training:testing as it will inflate the model. These samples can therefore only be used descriptively.</p>
+</section>
+<section id="avoiding-data-leakage" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="avoiding-data-leakage"><span class="header-section-number">6.8</span> Avoiding data leakage</h2>
+<p>Even though epigenetic clock models do it, you should not use the full dataset to tune hyperparameters. For example, people use the full dataset to tune alpha and lambda, and then use these optimal values to train the full model and perform LOOCV. This is NOT what should be done according to machine learning, as it means that all samples contributed to developing the model and therefore it is not an independent assessment of its performance. In a true LOOCV, the tuning is not affected by the left-out sample. The model has indirectly ‘seen’ every sample before predicting it, leading to overly optimistic error estimates (known as “double-dipping” or “data leakage via pre-tuning”).</p>
+<p>Ideally, you perform nested cross-validation where each outer loop holds out a sample or fold for final performance evaluation, and the inner loop tunes hyperparameters only on the training folds. This way, the test sample plays no role in choosing hyperparameters and the performance estimates are not biased by this left-out sample or fold.</p>
+<p>https://jmlr.org/beta/papers/v11/cawley10a.html? -&gt; using the same data to tune hyperparameters and then estimate performance leads to optimistic bias and that performance estimates can be inflated when the model selection step isn’t isolated from performance evaluation. “Using the same data to tune and evaluate model performance leads to selection bias and optimistic performance estimates.”</p>
+<p>Consequence: the predictive procedure is still fine, the models do work well in practice, but the performance metrics (MAE/R2) are optimistic</p>
+</section>
+<section id="what-is-problematic" class="level2" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="what-is-problematic"><span class="header-section-number">6.9</span> What is problematic</h2>
+<p>LOOCV is done before hyperparameter tuning Optimal alpha’s are tested using different folds Paper on LOOCV https://jmlr.org/papers/volume11/cawley10a/cawley10a.pdf https://www.researchgate.net/profile/Daniel-Berrar/publication/324701535_Cross-Validation/links/5cb4209c92851c8d22ec4349/Cross-Validation.pdf</p>
+<p>Tutorial on nested CV https://machinelearningmastery.com/nested-cross-validation-for-machine-learning-with-python/</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># to iterate over alpha's</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># foldid &lt;- sample(1:10, size = length(y), replace = TRUE)</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># cv1  &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 1)</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># cv.5 &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 0.5)</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co"># cv0  &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 0)</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
 
 
+</section>
 </section>
 
 </main> <!-- /main -->

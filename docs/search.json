@@ -1,22 +1,12 @@
 [
   {
-    "objectID": "qmd/2_exploration.html",
-    "href": "qmd/2_exploration.html",
-    "title": "3  Data exploration",
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Epigenetic clock fur seals",
     "section": "",
-    "text": "4 Data exploration\nHere we will explore the methylation data, look at distribution of beta values and the distribution of probes across the fur seal genome, and test which CpG sites are linked to age and sex differences.",
+    "text": "On this webpage, you will find all the code used to generate the epigenetic clock for the Antarctic fur seal.",
     "crumbs": [
-      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Data exploration</span>"
-    ]
-  },
-  {
-    "objectID": "qmd/3_build_clock.html",
-    "href": "qmd/3_build_clock.html",
-    "title": "4  Build clock",
-    "section": "",
-    "text": "5 Building the epigenetic clock\nHere we build the epigenetic clock using nested cross-validation",
-    "crumbs": [
-      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Build clock</span>"
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Fur seal epigenetic clock</span>"
     ]
   },
   {
@@ -60,6 +50,16 @@
     ]
   },
   {
+    "objectID": "qmd/2_exploration.html",
+    "href": "qmd/2_exploration.html",
+    "title": "3  Data exploration",
+    "section": "",
+    "text": "4 Data exploration\nHere we will explore the methylation data, look at distribution of beta values and the distribution of probes across the fur seal genome, and test which CpG sites are linked to age and sex differences.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Data exploration</span>"
+    ]
+  },
+  {
     "objectID": "qmd/2_exploration.html#make-beta-data-long",
     "href": "qmd/2_exploration.html#make-beta-data-long",
     "title": "3  Data exploration",
@@ -84,7 +84,7 @@
     "href": "qmd/2_exploration.html#pca",
     "title": "3  Data exploration",
     "section": "4.3 PCA",
-    "text": "4.3 PCA\nPrincipal component analysis (PCA) can be used to identify potential outlier samples: those where methylation data really deviates from the population.\n\nload(file = \"../data/preprocessed/betas_filtered.RData\") # filtered beta\nload(file = \"../data/metadata_corrected.RData\")  # metadata\n\n#### PCA to identify sample outliers and to look for batch and sex effects ####\n\n# change dataframe to matrix (exluding probe names)\nD &lt;- betas_filtered[, -1]                   \nD &lt;- as.data.frame(lapply(D, as.numeric))       \nD &lt;- as.matrix(D)\n\n# to conduct the PCA, we will only include probes that do not contain any NAs \n# and those with variance &gt; 0\n\n# only include probes with complete data\nkeep_noNA &lt;- rowSums(is.na(D)) == 0              \nD &lt;- D[keep_noNA, drop = FALSE,]\n\n# only keep those with variance &gt; 0\nkeep_var  &lt;- apply(D, 1, var) &gt; 0              \nD &lt;- D[keep_var, drop = FALSE,]\n\n# the PCA will be conducted to identify outlier SAMPLES, therefore the\n# columns need to be the probes and the rows the sample IDs (i.e. transpose the matrix with t())\npca &lt;- prcomp(t(D), scale. = TRUE) \n\n# plot PC1 and PC2\nggplot() + geom_point(aes(x=pca$x[,1],y=pca$x[,2]), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot\n\n# get eigenvalues and percentage explained\npacman::p_load(factoextra)\n\nalso installing the dependencies 'ellipse', 'flashClust', 'leaps', 'multcompView', 'scatterplot3d', 'dendextend', 'FactoMineR'\n\n\n\nThe downloaded binary packages are in\n    /var/folders/r5/99jr6dyx49z0n2pmycgg308h0000gq/T//RtmpEi7cr0/downloaded_packages\n\n\n\nfactoextra installed\n\nfviz_eig(pca)\n\nWarning in geom_bar(stat = \"identity\", fill = barfill, color = barcolor, :\nIgnoring empty aesthetic: `width`.\n\n\n\n\n\n\n\n\nexpl &lt;- (pca$sdev^2 / sum(pca$sdev^2)) * 100\ncat(\"Explained variance: PC1 =\", round(expl[1],1), \"%; PC2 =\", \n    round(expl[2],1), \"%\\n\") # Explained variance: PC1 = 27.3 %; PC2 = 14.2 %\n\nExplained variance: PC1 = 27.3 %; PC2 = 14.2 %\n\n# merge with metadata to colour\npca_data &lt;- (data.frame(PC1 = pca$x[,1],\n                        PC2 = pca$x[,2]))\npca_data &lt;- tibble::rownames_to_column(pca_data, var = \"SID\")\npca_data &lt;- left_join(pca_data, meta, by = \"SID\")\n\n# plot by different things\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Sex), size = 3, ) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_sex\npca_plot_sex\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Project), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_batch\npca_plot_batch\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Age), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_age\npca_plot_age # pc2 already seems to capture age variance\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Concentration), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_conc\npca_plot_conc\n\n\n\n\n\n\n\n# identify outliers - none\nscores &lt;- pca$x[, 1:2]\nz &lt;- scale(scores)           # standardize PC1 and PC2\ndist2d &lt;- sqrt(rowSums(z^2))                      \nthr &lt;- mean(dist2d) + 3*sd(dist2d)   # threshold 3 SD\noutliers &lt;- names(dist2d)[dist2d &gt; thr]\n\ncat(\"Possible outliers (&gt;3 SD on PC1–PC2):\\n\") #NULL\n\nPossible outliers (&gt;3 SD on PC1–PC2):\n\nprint(outliers)\n\ncharacter(0)\n\n\nNo outliers were identified\n\n4.3.1 Hierarchical clustering\nAnother method to identify outliers is through hierarchical clustering.\n\nmat &lt;- betas_filtered[, -1]                   \nmat &lt;- as.data.frame(lapply(mat, as.numeric))       \nmat &lt;- as.matrix(mat)\n\n# distance = 1 - correlation\ndist_matrix &lt;- as.dist(1 - cor(mat, use = \"pairwise.complete.obs\"))\n\n# clustering\nhc &lt;- hclust(dist_matrix, method = \"average\")\n\n# plot\nplot(hc, main = \"\",\n     xlab = \"\", sub = \"\", cex = 0.7)\nabline(h = 0.8, col = \"red\", lwd = 2)  # threshold 0.8\n\n\n\n\n\n\n\nclusters &lt;- cutree(hc, h = 0.8)\n\nmain_cluster &lt;- which.max(table(clusters))\n\n# Samples that are not in the main cluster (good samples should appear in one big cluster)\noutliers &lt;- names(clusters[clusters != main_cluster]) #0\nprint(outliers)\n\ncharacter(0)\n\n\nAgain, no outliers were identified.",
+    "text": "4.3 PCA\nPrincipal component analysis (PCA) can be used to identify potential outlier samples: those where methylation data really deviates from the population.\n\nload(file = \"../data/preprocessed/betas_filtered.RData\") # filtered beta\nload(file = \"../data/metadata_corrected.RData\")  # metadata\n\n#### PCA to identify sample outliers and to look for batch and sex effects ####\n\n# change dataframe to matrix (exluding probe names)\nD &lt;- betas_filtered[, -1]                   \nD &lt;- as.data.frame(lapply(D, as.numeric))       \nD &lt;- as.matrix(D)\n\n# to conduct the PCA, we will only include probes that do not contain any NAs \n# and those with variance &gt; 0\n\n# only include probes with complete data\nkeep_noNA &lt;- rowSums(is.na(D)) == 0              \nD &lt;- D[keep_noNA, drop = FALSE,]\n\n# only keep those with variance &gt; 0\nkeep_var  &lt;- apply(D, 1, var) &gt; 0              \nD &lt;- D[keep_var, drop = FALSE,]\n\n# the PCA will be conducted to identify outlier SAMPLES, therefore the\n# columns need to be the probes and the rows the sample IDs (i.e. transpose the matrix with t())\npca &lt;- prcomp(t(D), scale. = TRUE) \n\n# plot PC1 and PC2\nggplot() + geom_point(aes(x=pca$x[,1],y=pca$x[,2]), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot\n\n# get eigenvalues and percentage explained\npacman::p_load(factoextra)\nfviz_eig(pca)\n\nWarning in geom_bar(stat = \"identity\", fill = barfill, color = barcolor, :\nIgnoring empty aesthetic: `width`.\n\n\n\n\n\n\n\n\nexpl &lt;- (pca$sdev^2 / sum(pca$sdev^2)) * 100\ncat(\"Explained variance: PC1 =\", round(expl[1],1), \"%; PC2 =\", \n    round(expl[2],1), \"%\\n\") # Explained variance: PC1 = 27.3 %; PC2 = 14.2 %\n\nExplained variance: PC1 = 27.3 %; PC2 = 14.2 %\n\n# merge with metadata to colour\npca_data &lt;- (data.frame(PC1 = pca$x[,1],\n                        PC2 = pca$x[,2]))\npca_data &lt;- tibble::rownames_to_column(pca_data, var = \"SID\")\npca_data &lt;- left_join(pca_data, meta, by = \"SID\")\n\n# plot by different things\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Sex), size = 3, ) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_sex\npca_plot_sex\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Project), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_batch\npca_plot_batch\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Age), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_age\npca_plot_age # pc2 already seems to capture age variance\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Concentration), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_conc\npca_plot_conc\n\n\n\n\n\n\n\n# identify outliers - none\nscores &lt;- pca$x[, 1:2]\nz &lt;- scale(scores)           # standardize PC1 and PC2\ndist2d &lt;- sqrt(rowSums(z^2))                      \nthr &lt;- mean(dist2d) + 3*sd(dist2d)   # threshold 3 SD\noutliers &lt;- names(dist2d)[dist2d &gt; thr]\n\ncat(\"Possible outliers (&gt;3 SD on PC1–PC2):\\n\") #NULL\n\nPossible outliers (&gt;3 SD on PC1–PC2):\n\nprint(outliers)\n\ncharacter(0)\n\n\nNo outliers were identified\n\n4.3.1 Hierarchical clustering\nAnother method to identify outliers is through hierarchical clustering.\n\nmat &lt;- betas_filtered[, -1]                   \nmat &lt;- as.data.frame(lapply(mat, as.numeric))       \nmat &lt;- as.matrix(mat)\n\n# distance = 1 - correlation\ndist_matrix &lt;- as.dist(1 - cor(mat, use = \"pairwise.complete.obs\"))\n\n# clustering\nhc &lt;- hclust(dist_matrix, method = \"average\")\n\n# plot\nplot(hc, main = \"\",\n     xlab = \"\", sub = \"\", cex = 0.7)\nabline(h = 0.8, col = \"red\", lwd = 2)  # threshold 0.8\n\n\n\n\n\n\n\nclusters &lt;- cutree(hc, h = 0.8)\n\nmain_cluster &lt;- which.max(table(clusters))\n\n# Samples that are not in the main cluster (good samples should appear in one big cluster)\noutliers &lt;- names(clusters[clusters != main_cluster]) #0\nprint(outliers)\n\ncharacter(0)\n\n\nAgain, no outliers were identified.",
     "crumbs": [
       "<span class='chapter-number'>3</span>  <span class='chapter-title'>Data exploration</span>"
     ]
@@ -97,6 +97,106 @@
     "text": "5 Testing for sex and age effects\nCpG sites may differ in their methylation due to biological sex and age effects. To explore this potential, we build linear models per CpG site / probe to quantify how methylation differs among sexes and ages, and to identify whether there are interactions between sex and age.\n\n#### exploration with lmers ####\nlist_betas &lt;- betas_long %&gt;% group_split(Probe_ID)\n\n## load function that tests for age and sex effects\n### run the model in parallel per CpG site (list item)\nsource(\"../scripts/2b_function_modelpercpg.R\") \n\n# this builds three models: \n# m_value ~ age\n# m_value ~ sex\n# m_value ~ age*sex\n# and returns the model outputs\n\nout_lmer_raw &lt;- parallel::mclapply(list_betas, function_model_lmer, mc.cores=8) \n\nout_lmer &lt;- do.call(rbind.data.frame, out_lmer_raw)\n\nout_lmer[,c(2:ncol(out_lmer))] &lt;- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)\n\n\nload(file = \"../output/preprocess/lmer_out.RData\")\n\n### make volcano plots\n\n# first adjust for multiple testing with FDR\nout_lmer$age_qval &lt;- p.adjust(out_lmer$age_pval, method=\"fdr\", n = nrow(out_lmer))\nout_lmer$sex_qval &lt;- p.adjust(out_lmer$sex_pval, method=\"fdr\", n = nrow(out_lmer))\nout_lmer$inter_qval &lt;- p.adjust(out_lmer$inter_pval, method=\"fdr\", n = nrow(out_lmer))\n\nout_lmer$sex_qval_inter &lt;- p.adjust(out_lmer$sex_pval_inter, method=\"fdr\", n = nrow(out_lmer))\nout_lmer$age_qval_inter &lt;- p.adjust(out_lmer$age_pval_inter, method=\"fdr\", n = nrow(out_lmer))\n\n# make variable that indicates whether it was significant (qval &lt; 0.05)\nout_lmer &lt;- out_lmer %&gt;% mutate(sig_age = case_when(age_qval &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"),\n                                sig_sex = case_when(sex_qval &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"),\n                                sig_age_inter = case_when(age_qval_inter &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"),\n                                sig_sex_inter = case_when(sex_qval_inter &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"),\n                                sig_inter = case_when(inter_qval &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"))\n\n\n# make volcano plots\nggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + \n  geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +\n  labs(x = expression(\"Age estimate\"), y = \"-log10(p-value)\") +\n  scale_color_manual(values=c(clrs[1], clrs[2])) +\n   theme(legend.position=\"none\") -&gt; volcano_age\n\nvolcano_age\n\n\n\n\n\n\n\nggplot(out_lmer, aes(x = sex_estimate, y = -log10(as.numeric(sex_pval)))) + \n  geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_sex))) +\n  labs(x = expression(\"Sex estimate\"), y = \"-log10(p-value)\") +\n  scale_color_manual(values=c(clrs[1], clrs[2])) +\n  theme(legend.position=\"none\") -&gt; volcano_sex\n\nvolcano_sex\n\n\n\n\n\n\n\n# how many are significant?\nsummary(as.factor(out_lmer$sig_age))\n\nnonsig    sig \n 11165  11885 \n\nsummary(as.factor(out_lmer$sig_sex))\n\nnonsig    sig \n 15511   7539 \n\nsummary(as.factor(out_lmer$sig_inter))\n\nnonsig    sig \n 20455   2595 \n\n# some examples of raw plots\nggplot(subset(betas_long, Probe_ID == \"cg12206159\"),\n       aes(x = Age, y = beta, col = Sex)) + \n  geom_point(size=3) + geom_smooth() + \n  scale_colour_manual(values = c(clrs[6], clrs[7])) +\n  labs(x = \"Age\", y = \"Beta value\") # most sig interaction\n\n`geom_smooth()` using method = 'loess' and formula = 'y ~ x'\n\n\nWarning: Removed 6 rows containing non-finite outside the scale range\n(`stat_smooth()`).\n\n\nWarning: Removed 6 rows containing missing values or values outside the scale range\n(`geom_point()`).\n\n\n\n\n\n\n\n\nggplot(subset(betas_long, Probe_ID == \"cg05977669\"),\n       aes(x = Age, y = beta, col = Sex)) + \n  geom_point(size=3) + geom_smooth() + \n  scale_colour_manual(values = c(clrs[6], clrs[7])) +\n  labs(x = \"Age\", y = \"Beta value\") # most sig age effect\n\n`geom_smooth()` using method = 'loess' and formula = 'y ~ x'\n\n\n\n\n\n\n\n\nggplot(subset(betas_long, Probe_ID == \"cg21329721\"),\n       aes(x = Age, y = beta, col = Sex)) + \n  geom_point(size=3) + geom_smooth() + \n  scale_colour_manual(values = c(clrs[6], clrs[7])) +\n  labs(x = \"Age\", y = \"Beta value\") # most sig sex effect\n\n`geom_smooth()` using method = 'loess' and formula = 'y ~ x'\n\n\nWarning: Removed 9 rows containing non-finite outside the scale range\n(`stat_smooth()`).\n\n\nWarning: Removed 9 rows containing missing values or values outside the scale range\n(`geom_point()`).\n\n\n\n\n\n\n\n\n### pre-selection ####\n\n# optional: pre-select CpGs by variance (e.g. only use most variable or age-associated probes)\n\nage_cpgs &lt;- subset(out_lmer, sig_age == \"sig\") #11,764 cpgs\nage_cpgs &lt;- age_cpgs %&gt;% select(probe_id)\n\nAs we can see, a large proportion of probes is affected by sex and the interaction between sex and age. More specifically, 32.71% of samples were affected by sex, and 32.71% of CpG sites had a significant interaction of age and sex.\nIt therefore appears that biological ageing is different among the sexes.\nThere are different ways to deal with this in the epigenetic clock:\n\nOption 1: run the models on the residuals of methylation ~ sex which accounts for sex-specific intercepts, but not for interactions\nOption 2: include sex as a fixed effect in the model by including it as a penalising factor, but this does not account for CpG-specific patterns\nOption 3: build separate epigenetic clocks",
     "crumbs": [
       "<span class='chapter-number'>4</span>  <span class='chapter-title'>Test sex and age effects</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html",
+    "href": "qmd/4_build_clock.html",
+    "title": "5  Build clock",
+    "section": "",
+    "text": "6 Building the epigenetic clock\nHere we build the epigenetic clock using nested cross-validation.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#background",
+    "href": "qmd/4_build_clock.html#background",
+    "title": "5  Build clock",
+    "section": "6.1 Background",
+    "text": "6.1 Background\nThe goal for building an epigenetic clock is to select a subset of CpG sites that are predictive of age. To do so, a model will be built and two hyperparameters need to be defined which tune what CpG sites to select, which will ultimately define model performance and accuracy. These two hyperparameters are alpha and lambda.\n\n6.1.1 Alpha\nThere are two approaches that can be used to regulate the process of selecting CpG sites:\n\nLASSO: this produces a model that selects few CpG sites: if CpG sites are correlated it will only select the most predictive ones, and it is strict in its penalty. The alpha parameter in the model will be set to 1 to apply LASSO\nRidge: in this approach, many features (CpG sites) are retained, but their effect sizes get reduced (shrunk coefficients). In other words, the ridge penalty shrinks the coefficients of correlated predictors towards each other. For ridge, alpha = 0. This results in higher stability.\n\nLASSO and Ridge are two types of penalties that can be given to the epigenetic clock. 𝛼=1 is lasso regression and 𝛼=0 is ridge regression. Commonly, alpha will be set between 0 - 1 in an “elastic net” model to make a compromise: an intermediate value mixes LASSO and ridge, and thus balances sparsity with stability.\nWhat is important is that the cv.glmnet function only internally cross-validates lambda, not alpha. Commonly, users iterate over different values of alpha and run cv.glmnet multiple times for different alpha values. However, the vignette for glmnet shows an example how you can use the foldid argument to select which observation is assigned to each fold. I think (but not sure) this is critical: if you use different folds for different sets of alpha, your results will be more difficult to compare as you cannot distinguish whether model performance differs due to different folds (different internal training:testing datasets) or due to different alphas.\n\n\n6.1.2 Lambda\nIn addition, the lambda parameter needs to be defined which determines the strength of regularization i.e. how strong the penalty is. Large lambdas indicate strong shrinkage: many coefficients will be put to 0, whereas a lower lambda will keep more coefficients and you will have a larger set of CpG sites used to build the model.\ncv.glmnet gives two recommended choices for lambda: lambda.min which has the lowest minimum cross-validated error (more CpGs, higher accuracy, more risk of overfitting) and lambda.1se which is the largest lambda within 1SE of the minimum error, which results in a simpler, smaller clock which could be less accurate.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#hyperparameter-tuning",
+    "href": "qmd/4_build_clock.html#hyperparameter-tuning",
+    "title": "5  Build clock",
+    "section": "6.2 Hyperparameter tuning",
+    "text": "6.2 Hyperparameter tuning\nCommonly, you try to choose the best combination of alpha and lambda that results in the most predictive epigenetic clock (i.e. best correlation between epigenetic and chronological age, lowest residuals). You do this by iterating over different values of alpha and lambda, and by then comparing the model performance metrics. This is what cv.glmnet does, it tries many different values of lambda and alpha, for each value it fits the elastic-net model on part of the data, predicts the left-out samples and measures prediction error, and repeats this for all lambda values and chooses the lambda with the lowest prediction error. This is ‘internal cross validation’ - to choose the best hyperparameters. However, it will not give to ‘external cross-validation’ i.e. MSE, R2, etc.\nTo test how well the model performs (externally), you need to split your data into a training and testing dataset. One way to do this is only once: you split into e.g. 70:30 testing:training data, estimate the coefficients (i.e. which CpG sites contribute to the model and how much) and measure performance based on the subset of the data that you excluded (holdout set). However, this approach is prone to bias, especially in smaller datasets. In other words, the model will be very dependent on which samples were included in the testing dataset.\nOne way to overcome this barrier is by using leave-one-out-cross-validation (LOOCV): you check how the model keeps performing when you leave one sample out of the testing dataset, iteratively over all samples. This is done on a fixed CpG model, and only done to estimate the unbiased prediction error. This means that optimising which CpG sites are selected is not what LOOCV is built for - CpG sites are chosen once. To ensure the CpG site selection is done unbiased and reliably, you could use a more optimal way by performing nested cross validation (nested CV).",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#nested-cv",
+    "href": "qmd/4_build_clock.html#nested-cv",
+    "title": "5  Build clock",
+    "section": "6.3 Nested CV",
+    "text": "6.3 Nested CV\nIn a nested CV approach, you have two loops: an outer and an inner loop. In the outer loops, you iterate over different training and testing datasets. In the inner loop, you try different alphas and lambdas on the training data and for each loop, you pick the best alpha and lambda. Within the inner loop, you then evaluate on the outer held-out fold - data that wasn’t used to tune the clock - and evaluate its performance. You then get 10 unbiased performance estimates. By looking at the mean or median lambda/alpha values, you can then build a final model using all data which is used to build the final set of coefficients (but NOT to evaluate the model).",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#data-imputation",
+    "href": "qmd/4_build_clock.html#data-imputation",
+    "title": "5  Build clock",
+    "section": "6.4 Data imputation",
+    "text": "6.4 Data imputation\nglmnet cannot handle NAs, so either data points with NA’s need to be removed (can cause big data loss) or you impute the data. Commonly, you would replace NAs with the mean beta value for that probe. However, it is critical to base this imputed value on the training dataset only to avoid leakage. This therefore needs to be done within each outer loop when applying nested CV",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#feature-selection",
+    "href": "qmd/4_build_clock.html#feature-selection",
+    "title": "5  Build clock",
+    "section": "6.5 Feature selection",
+    "text": "6.5 Feature selection\nTo optimise model performance and to make it easier to select relevant CpG sites, you can use feature selection. You can build a model that assesses whether a CpG site is linked to age (e.g. lm(methylation ~ age)) and only include age-sensitive CpG sites when building the model. Again, it is critical to do this based on the training dataset only, so this needs to be done within each outer loop.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#sex-specificity",
+    "href": "qmd/4_build_clock.html#sex-specificity",
+    "title": "5  Build clock",
+    "section": "6.6 Sex-specificity",
+    "text": "6.6 Sex-specificity\nAs seen in the previous chapter, many CpG sites in the fur seal data set are sex-specific and sex might even interact with age. The easiest way to account for this variance is by building a sex-specific epigenetic clock.\nTo do within the function: impute, pre-select age-sensitive CpGs only (feature selection)",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#repeated-samples",
+    "href": "qmd/4_build_clock.html#repeated-samples",
+    "title": "5  Build clock",
+    "section": "6.7 Repeated samples",
+    "text": "6.7 Repeated samples\nQuick note on repeated samples: as seen in the data filtering step, there are samples from the same individuals over time. This cannot be used as training:testing as it will inflate the model. These samples can therefore only be used descriptively.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#avoiding-data-leakage",
+    "href": "qmd/4_build_clock.html#avoiding-data-leakage",
+    "title": "5  Build clock",
+    "section": "6.8 Avoiding data leakage",
+    "text": "6.8 Avoiding data leakage\nEven though epigenetic clock models do it, you should not use the full dataset to tune hyperparameters. For example, people use the full dataset to tune alpha and lambda, and then use these optimal values to train the full model and perform LOOCV. This is NOT what should be done according to machine learning, as it means that all samples contributed to developing the model and therefore it is not an independent assessment of its performance. In a true LOOCV, the tuning is not affected by the left-out sample. The model has indirectly ‘seen’ every sample before predicting it, leading to overly optimistic error estimates (known as “double-dipping” or “data leakage via pre-tuning”).\nIdeally, you perform nested cross-validation where each outer loop holds out a sample or fold for final performance evaluation, and the inner loop tunes hyperparameters only on the training folds. This way, the test sample plays no role in choosing hyperparameters and the performance estimates are not biased by this left-out sample or fold.\nhttps://jmlr.org/beta/papers/v11/cawley10a.html? -&gt; using the same data to tune hyperparameters and then estimate performance leads to optimistic bias and that performance estimates can be inflated when the model selection step isn’t isolated from performance evaluation. “Using the same data to tune and evaluate model performance leads to selection bias and optimistic performance estimates.”\nConsequence: the predictive procedure is still fine, the models do work well in practice, but the performance metrics (MAE/R2) are optimistic",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#what-is-problematic",
+    "href": "qmd/4_build_clock.html#what-is-problematic",
+    "title": "5  Build clock",
+    "section": "6.9 What is problematic",
+    "text": "6.9 What is problematic\nLOOCV is done before hyperparameter tuning Optimal alpha’s are tested using different folds Paper on LOOCV https://jmlr.org/papers/volume11/cawley10a/cawley10a.pdf https://www.researchgate.net/profile/Daniel-Berrar/publication/324701535_Cross-Validation/links/5cb4209c92851c8d22ec4349/Cross-Validation.pdf\nTutorial on nested CV https://machinelearningmastery.com/nested-cross-validation-for-machine-learning-with-python/\n\n# to iterate over alpha's\n# foldid &lt;- sample(1:10, size = length(y), replace = TRUE)\n# cv1  &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 1)\n# cv.5 &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 0.5)\n# cv0  &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 0)",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
     ]
   }
 ]
