@@ -49,26 +49,100 @@ x <- as.matrix(matrix)
 # y = chronological age (could consider a transformation)
 y <- as.numeric(samples$Age)
 
-# iterate over alpha values with increment of 0.05 ( 20 models)
-models <- list()
+### use own function LOOCV + impute 
+out <- loocv_glmnet_clock(x = x, y = y)
+save(out, file = "output/output_loocv_glmnet_allsamples.RData")
 
-# Loop over alpha = 0, 0.05, 0.10, ..., 1.00
+# mae = 1.83, rmse = 2.48, cor = 0.82, r2 = 0.67
+samples <- cbind(samples, pred_age = out$predictions)
+
+ggplot(samples, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black",aes(fill = Sex)) + 
+  geom_smooth(method='lm', colour = clrs[10]) + 
+  labs(x = "Chronological age", y = "Epigenetic age") +
+  scale_fill_manual(values = c(clrs[6], clrs[7])) -> plot_clock_all
+  
+ggsave(plot_clock_all, file = "plots/plot_clock_out_allsamples.png", width=12, height=10)
+
+samples$residual_all <- samples$Age - samples$pred_age
+
+summary(lm(residual_all ~ Sex, data = samples)) #ns
+
+#### per sex ####
+
+males <- meta$SID[which(meta$Sex=="Male")]
+females <- meta$SID[which(meta$Sex=="Female")]
+
+matrix_male <-matrix %>%
+  filter(rownames(matrix) %in% males) #n = 81
+matrix_female <-matrix %>%
+  filter(rownames(matrix) %in% females) # n = 50
+
+samples_male <- meta[match(rownames(matrix_male), meta$SID), ]
+samples_female <- meta[match(rownames(matrix_female), meta$SID), ]
+
+x_male <- as.matrix(matrix_male)
+y_male <- as.numeric(samples_male$Age)
+
+x_female <- as.matrix(matrix_female)
+y_female <- as.numeric(samples_female$Age)
+
+# male
+out_male <- loocv_glmnet_clock(x = x_male, y = y_male)
+save(out_male, file = "output/output_loocv_glmnet_males.RData")
+
+samples_male <- cbind(samples_male, pred_age = out_male$predictions)
+
+ggplot(samples_male, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black") + 
+  geom_smooth(method='lm', colour = clrs[10]) + 
+  labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_male
+
+ggsave(plot_clock_male, file = "plots/plot_clock_out_males.png", width=12, height=10)
+
+# female
+out_female <- loocv_glmnet_clock(x = x_female, y = y_female)
+save(out_female, file = "output/output_loocv_glmnet_females.RData")
+
+samples_female <- cbind(samples_female, pred_age = out_female$predictions)
+
+ggplot(samples_female, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black") + 
+  geom_smooth(method='lm', colour = clrs[10]) + 
+  labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_female
+
+ggsave(plot_clock_female, file = "plots/plot_clock_out_females.png", width=12, height=10)
+
+############### old ###############
+## training:testing split
+
+n <- nrow(x)
+train_index <- sample(1:n, size = 0.7*n)
+
+x_train <- x[train_index, ]
+x_test  <- x[-train_index, ]
+
+y_train <- y[train_index]
+y_test  <- y[-train_index]
+
+# impute
+col_means <- apply(x_train, 2, function(x) mean(x, na.rm = TRUE))
+
+
+for(i in 1:ncol(x_train)) {
+  x_train[is.na(x_train[,i]), i] <- col_means[i]
+}
+
+
+for(i in 1:ncol(x_test)) {
+  x_test[is.na(x_test[,i]), i] <- col_means[i]
+}
 
 # what cv.glmnet does it iterates over lambda values and internally holds out training:testing training datasets
 # but also internally, will do this multiple times using different training:testing,
 # when nfolds is set to 10, each sample will be used 1 time for testing, 9 times for training (rotate which fold is left out)
 # so for each lambda, you get a cross-validated margin of error
-# it is internal tuning: Large λ = storng penalty, many coef shrink to zero, only strongest cpgs remain, model becomes small/simple, risk underfitting
+# it is internal tuning: Large λ = strong penalty, many coef shrink to zero, only strongest cpgs remain, model becomes small/simple, risk underfitting
 # small λ = light penalty, more cpg have non-zero coef, larger/more complex model, risk overfitting
 
-# test with only alpha
-model <- cv.glmnet(
-  x = x,
-  y = y,
-  alpha = 0.5,
-  nfolds = 10,
-  standardize = TRUE
-)
+fit <- nestcv.glmnet(y_train, x_train, alphaSet = 1:10 / 10, finalCV = FALSE)
 
 # you can use two types of best lambda: min (minimal error, more cpgs, most common to use) or 1se (The largest λ within 1 standard error of the minimum error)
 # use a nested approach: use a training:testing holdout set for CV
@@ -78,8 +152,26 @@ source("scripts/function_nested_glmnet.R")
 nested_out <- run_glmnet_nested(x = x, y= y)
 nested_out$summary
 
+# Example custom function for mean imputation
+mean_impute <- function(x, ...) {
+  # Convert to a data frame if it's a matrix (glmnet usually uses matrices)
+  if (is.matrix(x)) {
+    x <- as.data.frame(x)
+  }
+  
+  # Impute missing values with the column mean
+  for (col in names(x)) {
+    if(anyNA(x[[col]])) {
+      x[[col]][is.na(x[[col]])] <- mean(x[[col]], na.rm = TRUE)
+    }
+  }
+  
+  # Return the modified data frame/matrix
+  return(x)
+}
+
 # compare with pre-made R package nested.cv
-fit <- nestcv.glmnet(y, x, alphaSet = 1:10 / 10)
+fit <- nestcv.glmnet(y, x, alphaSet = 1:10 / 10, finalCV = FALSE, modifyX = mean_impute)
 fit$final_param # lambda = 1.65, alpha = 0.2, this is the 'final mean best lambda and alpha from each fold'
 fit$summary
 # RMSE     R.squared   Pearson.r^2           MAE   
