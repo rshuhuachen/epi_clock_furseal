@@ -3,6 +3,7 @@ title: "Data exploration"
 format: html
 editor: visual
 ---
+
 # Data exploration
 
 Here we will explore the methylation data, look at distribution of beta values and the distribution of probes across the fur seal genome, and test which CpG sites are linked to age and sex differences.
@@ -25,6 +26,7 @@ betas_long <- left_join(betas_long, meta, by = "SID")
 betas_long <- betas_long %>% mutate(mval = log2(beta / (1 - beta)))
 
 ```
+
 ## Test batch effects
 
 ```{r batch, eval=F, echo=T}
@@ -33,9 +35,13 @@ betas_long <- betas_long %>% mutate(mval = log2(beta / (1 - beta)))
 # 'Project' = batch
 lmerbatch <- lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long) 
 ```
-```{r batch model, eval=T, echo=T}
+
+```{r batch model, eval=T, echo=T, message=F}
 pacman::p_load(tidyverse)
 load(file="../output/preprocess/lmer_batch_effect.RData")
+# set theme
+source("../scripts/theme_ggplot.R")
+
 summary(lmerbatch)
 ```
 
@@ -91,7 +97,7 @@ pca_data <- left_join(pca_data, meta, by = "SID")
 
 # plot by different things
 ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Sex), size = 3, ) + 
-  labs(x = "PC1", y = "PC2") -> pca_plot_sex
+  labs(x = "PC1", y = "PC2") + scale_color_manual(values=c(clrs[6],clrs[7]))-> pca_plot_sex
 pca_plot_sex
 
 ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Project), size = 3) + 

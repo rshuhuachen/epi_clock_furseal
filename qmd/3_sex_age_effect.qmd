@@ -57,6 +57,7 @@ out_lmer <- do.call(rbind.data.frame, out_lmer_raw)
 
 out_lmer[,c(2:ncol(out_lmer))] <- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)
 ```
+
 ```{r out, eval=T,echo=T}
 load(file = "../output/preprocess/lmer_out.RData")
 
@@ -127,13 +128,12 @@ age_cpgs <- subset(out_lmer, sig_age == "sig") #11,764 cpgs
 age_cpgs <- age_cpgs %>% select(probe_id)
 ```
 
-As we can see, a large proportion of probes is affected by sex and the interaction between sex and age. More specifically, `r round(nrow(subset(out_lmer, sig_sex == "sig"))/nrow(out_lmer)*100,2)`% of samples were affected by sex, and `r round(nrow(subset(out_lmer, sig_sex == "sig"))/nrow(out_lmer)*100,2)`% of CpG sites had a significant interaction of age and sex.
+As we can see, a large proportion of probes is affected by sex and the interaction between sex and age. More specifically, `r round(nrow(subset(out_lmer, sig_age == "sig"))/nrow(out_lmer)*100,2)`% of samples were affected by age, `r round(nrow(subset(out_lmer, sig_sex == "sig"))/nrow(out_lmer)*100,2)`% of samples were affected by sex, and `r round(nrow(subset(out_lmer, sig_inter == "sig"))/nrow(out_lmer)*100,2)`% of CpG sites had a significant interaction of age and sex.
 
 It therefore appears that biological ageing is different among the sexes.
 
 There are different ways to deal with this in the epigenetic clock:
 
-- Option 1: run the models on the residuals of methylation ~ sex which accounts for sex-specific intercepts, but not for interactions
-- Option 2: include sex as a fixed effect in the model by including it as a penalising factor, but this does not account for CpG-specific patterns
-- Option 3: build separate epigenetic clocks
-
+-   Option 1: run the models on the residuals of methylation \~ sex which accounts for sex-specific intercepts, but not for interactions
+-   Option 2: include sex as a fixed effect in the model by including it as a penalising factor, but this does not account for CpG-specific patterns
+-   Option 3: build separate epigenetic clocks
