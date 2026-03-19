@@ -214,3 +214,45 @@ save(betas_filtered, file = "data/preprocessed/betas_filtered.RData")
 
 load(file = "data/preprocessed/betas_filtered.RData")
 
+
+
+### align to reference genome
+
+#The fasta sequence files for each genome were downloaded from those public databases. 
+#The alignment assumed that the DNA has been subjected to a bisulfite conversion treatment. 
+#For each species’ genome sequence, QuasR creates an in silico-bisulfite-treated version 
+#of the genome. The probes were aligned to these bisulfite-treated genome sequences, 
+#which does not consider C-T as a mismatch. The alignment was ran with QuasR (a 
+#wrapper for Bowtie2) with parameters -k 2–strata–best -v 3 and bisulfite = "undir" 
+#to align the enlarged set of probe sequences to each prepared genome. 
+#From these files, we collected the best candidate unique alignment to the genome. 
+# Install required packages
+if (!requireNamespace("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+BiocManager::install(c("QuasR", "BSgenome", "Biostrings"))
+
+library(QuasR)
+library(Biostrings)
+
+# 1. Load your Reference Genome (FASTA file)
+genome_file <- "path/to/your_reference.fa"
+
+# 2. Prepare Probe Sequences (create a fasta file of probe sequences)
+# You need a dataframe with probe names and sequences
+# For demonstration, creating a dummy fasta:
+probe_seqs <- DNAStringSet(c(
+  probe1 = "ATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCG",
+  probe2 = "GGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCC"
+))
+writeXStringSet(probe_seqs, file="horvath_probes.fa")
+
+# 3. Map probes
+proj <- qAlign(sampleFile = "horvath_probes.fa", 
+               genome = genome_file,
+               aligner = "Rbowtie") # Rbowtie is efficient for this
+
+# 4. Extract alignment coordinates
+aligned_probes <- alignments(proj)
+head(aligned_probes)
+
+
