@@ -162,7 +162,7 @@ loocv_glmnet_clock_wrong_full_tuning <- function(
   
   n <- nrow(x)
   
-  # --- FIX: (still WRONG scientifically) global imputation ---
+  # --- WRONG: global imputation ---
   global_means <- colMeans(x, na.rm = TRUE)
   for (j in seq_len(ncol(x))) {
     x[is.na(x[, j]), j] <- global_means[j]
