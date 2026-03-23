@@ -85,15 +85,15 @@ Tutorial on nested CV https://machinelearningmastery.com/nested-cross-validation
 
 ```
 
-
 ## To do
-- repeat first analysis without pups
-- compare clock accuracy with pinniped clock
-- try to do it the ‘wrong’ way
-- maybe contact **glmnet**
-- our approach vs others approach: check with our data and pinniped
-- our clock vs their clock: our data and pinniped
-- compare generic clock from foundation
-- reproduce from a generic clock
-- bad clock - data distribution or statistics or what??
-- senescence in females 15 years approx, males maybe do not come back
+
+-   repeat first analysis without pups
+-   compare clock accuracy with pinniped clock
+-   try to do it the ‘wrong’ way
+-   maybe contact **glmnet**
+-   our approach vs others approach: check with our data and pinniped
+-   our clock vs their clock: our data and pinniped
+-   compare generic clock from foundation
+-   reproduce from a generic clock
+-   bad clock - data distribution or statistics or what??
+-   senescence in females 15 years approx, males maybe do not come back

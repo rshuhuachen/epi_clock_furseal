@@ -50,6 +50,7 @@ x <- as.matrix(matrix)
 y <- as.numeric(samples$Age)
 
 ### use own function LOOCV + impute 
+source("scripts/functions/function_loocv_glmnet.R")
 out <- loocv_glmnet_clock(x = x, y = y)
 save(out, file = "output/output_loocv_glmnet_allsamples.RData")
 
@@ -66,6 +67,42 @@ ggsave(plot_clock_all, file = "plots/plot_clock_out_allsamples.png", width=12, h
 samples$residual_all <- samples$Age - samples$pred_age
 
 summary(lm(residual_all ~ Sex, data = samples)) #ns
+
+# final model
+
+# choose best alpha and lambda
+final_alpha  <- median(out$best_alpha_per_sample)
+final_lambda <- median(out$best_lambda_per_sample)
+
+# impute on all data
+x_final <- x
+col_means <- colMeans(x_final, na.rm = TRUE)
+
+for (j in seq_len(ncol(x_final))) {
+  x_final[is.na(x_final[, j]), j] <- col_means[j]
+}
+
+# build final model
+final_model <- glmnet(x = x_final,
+                      y = y,
+                      alpha = final_alpha,
+                      lambda = final_lambda,
+                      standardize = T)
+#extract coef
+coef_mat <- as.matrix(coef(final_model))
+
+coef_df <- data.frame(
+  CpG = rownames(coef_mat),
+  coefficient = coef_mat[, 1]
+)
+
+coef_df <- coef_df[coef_df$coefficient != 0, ]
+rownames(coef_df) <- NULL
+coef_df <- coef_df %>% mutate(coef_bi = as.factor(case_when(
+  coefficient > 0 ~ "positive",
+  coefficient < 0 ~ "negative"
+)))
+
 
 #### per sex ####
 
@@ -86,29 +123,168 @@ y_male <- as.numeric(samples_male$Age)
 x_female <- as.matrix(matrix_female)
 y_female <- as.numeric(samples_female$Age)
 
+#### adults ####
+
+adults <- meta$SID[which(meta$Age>0)]
+
+matrix_adults <-matrix %>%
+  filter(rownames(matrix) %in% adults) #n = 81
+
+samples_adults <- meta[match(rownames(matrix_adults), meta$SID), ]
+
+x_adults <- as.matrix(matrix_adults)
+y_adults <- as.numeric(samples_adults$Age)
+
+#### cv per sex ####
 # male
 out_male <- loocv_glmnet_clock(x = x_male, y = y_male)
 save(out_male, file = "output/output_loocv_glmnet_males.RData")
 
+# MAE = 1.60, RMSE = 2.03, Pearson correlation = 0.86, R2 = 0.74
+
 samples_male <- cbind(samples_male, pred_age = out_male$predictions)
 
-ggplot(samples_male, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black") + 
+ggplot(samples_male, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, fill = clrs[7],col = "black") + 
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_male
 
 ggsave(plot_clock_male, file = "plots/plot_clock_out_males.png", width=12, height=10)
 
+# final model
+
+# choose best alpha and lambda
+final_alpha_male  <- median(out_male$best_alpha_per_sample)
+final_lambda_male <- median(out_male$best_lambda_per_sample)
+
+# impute on all data
+x_final_male <- x_male
+col_means_male <- colMeans(x_final_male, na.rm = TRUE)
+
+for (j in seq_len(ncol(x_final_male))) {
+  x_final_male[is.na(x_final_male[, j]), j] <- col_means_male[j]
+}
+
+# build final model
+final_model_male <- glmnet(x = x_final_male,
+                      y = y_male,
+                      alpha = final_alpha_male,
+                      lambda = final_lambda_male,
+                      standardize = T)
+
+#extract coef
+coef_mat_male <- as.matrix(coef(final_model_male))
+
+coef_df_male <- data.frame(
+  CpG = rownames(coef_mat_male),
+  coefficient = coef_mat_male[, 1]
+)
+
+coef_df_male <- coef_df_male[coef_df_male$coefficient != 0, ]
+rownames(coef_df_male) <- NULL
+coef_df_male <- coef_df_male %>% mutate(coef_bi = as.factor(case_when(
+  coefficient > 0 ~ "positive",
+  coefficient < 0 ~ "negative"
+)))
+summary(coef_df_male$coef_bi)
+
 # female
 out_female <- loocv_glmnet_clock(x = x_female, y = y_female)
 save(out_female, file = "output/output_loocv_glmnet_females.RData")
 
+# MAE = 1.99, RMSE = 2.95, cor = 0.76, R2 = 0.58
 samples_female <- cbind(samples_female, pred_age = out_female$predictions)
 
-ggplot(samples_female, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black") + 
+ggplot(samples_female, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, fill = clrs[6], col = "black") + 
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_female
 
 ggsave(plot_clock_female, file = "plots/plot_clock_out_females.png", width=12, height=10)
+
+# final model 
+# choose best alpha and lambda
+final_alpha_female  <- median(out_female$best_alpha_per_sample)
+final_lambda_female <- median(out_female$best_lambda_per_sample)
+
+# impute on all data
+x_final_female <- x_female
+col_means_female <- colMeans(x_final_female, na.rm = TRUE)
+
+for (j in seq_len(ncol(x_final_female))) {
+  x_final_female[is.na(x_final_female[, j]), j] <- col_means_female[j]
+}
+
+# build final model
+final_model_female <- glmnet(x = x_final_female,
+                           y = y_female,
+                           alpha = final_alpha_female,
+                           lambda = final_lambda_female,
+                           standardize = T)
+
+#extract coef
+coef_mat_female <- as.matrix(coef(final_model_female))
+
+coef_df_female <- data.frame(
+  CpG = rownames(coef_mat_female),
+  coefficient = coef_mat_female[, 1]
+)
+
+coef_df_female <- coef_df_female[coef_df_female$coefficient != 0, ]
+rownames(coef_df_female) <- NULL
+coef_df_female <- coef_df_female %>% mutate(coef_bi = as.factor(case_when(
+  coefficient > 0 ~ "positive",
+  coefficient < 0 ~ "negative"
+)))
+summary(coef_df_female$coef_bi)
+
+### adults only? ####
+
+# adult
+out_adult <- loocv_glmnet_clock(x = x_adults, y = y_adults)
+
+save(out_adult, file = "output/output_loocv_glmnet_adults.RData")
+
+# MAE = 2.10, RMSE = 2.79, Pearson's correlation = 0.31, R2 = 0.09
+samples_adult <- cbind(samples_adults, pred_age = out_adult$predictions)
+
+ggplot(samples_adult, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black") + 
+  geom_smooth(method='lm', colour = clrs[10]) + 
+  labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_adult
+
+ggsave(plot_clock_adult, file = "plots/plot_clock_out_adults.png", width=12, height=10)
+
+##### Then: bootstrap - consistent selection of the same CpG sites? ######
+
+source("scripts/functions/function_bootstrap.R")
+
+#### all samples
+boot_all <- bootstrap_cpg_stability(x = x, y = y, alpha = final_alpha, lambda = final_lambda, n_boot = 500, seed = 123)
+ggplot(boot_all, aes(x = stability)) +
+  geom_histogram(binwidth = 0.05, fill = "steelblue", color = "white") +
+  labs(
+    x = "Bootstrap stability (proportion of models selected)",
+    y = "Number of CpGs",
+    title = "CpG selection stability across bootstrap models"
+  ) +
+  theme_minimal()
+
+
+final_coef <- as.matrix(coef(final_model))[-1, , drop = FALSE]
+
+coef_df <- data.frame(
+  CpG = rownames(final_coef),
+  coefficient = final_coef[, 1]
+)
+
+plot_df <- left_join(boot_all, coef_df, by = "CpG")
+
+ggplot(subset(plot_df, abs(coefficient) > 0), 
+       aes(x = stability, y = abs(coefficient))) +
+  geom_point(alpha = 0.6, size = 2) +
+  labs(
+    x = "Bootstrap stability",
+    y = "Absolute coefficient size",
+    title = "Stability vs effect size of CpGs"
+  ) 
 
 ############### old ###############
 ## training:testing split
