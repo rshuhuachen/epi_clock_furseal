@@ -87,3 +87,24 @@ ggplot(samples, aes(x = Age, y = pred_age_pinni.V1)) + geom_point(shape = 21, si
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age") +
   scale_fill_manual(values = c(clrs[6], clrs[7])) 
+
+
+## foundation
+foundation <- read.csv("foundation/ResultsClock/ResultsClock/www/mammalianarray_default_sealpredictions.csv")
+samples <- left_join(samples, foundation, by = c("SID" = "SampleID"))
+
+compare_foundation <- data.frame("clock" = c(rep("Pinniped blood", 3), rep("Seal blood", 3),
+                                             rep("Pinniped blood skin", 3), rep("Seal blood skin", 3)), 
+                                 "what" = c(rep(c("MAE", "RSME", "cor"), times=4)),
+                                 "value" = c(mean(abs(samples$Age - samples$DNAmAge_Pinniped_Blood)),
+                                             sqrt(mean(abs(samples$Age - samples$DNAmAge_Pinniped_Blood))),
+                                             cor(samples$Age, samples$DNAmAge_Pinniped_Blood),
+                                             mean(abs(samples$Age - samples$DNAmAge_Seal_Blood)),
+                                             sqrt(mean(abs(samples$Age - samples$DNAmAge_Seal_Blood))),
+                                             cor(samples$Age, samples$DNAmAge_Seal_Blood),
+                                             mean(abs(samples$Age - samples$DNAmAge_Pinniped_BloodSkin)),
+                                             sqrt(mean(abs(samples$Age - samples$DNAmAge_Pinniped_BloodSkin))),
+                                             cor(samples$Age, samples$DNAmAge_Pinniped_BloodSkin),
+                                             mean(abs(samples$Age - samples$DNAmAge_SealBloodSkin)),
+                                             sqrt(mean(abs(samples$Age - samples$DNAmAge_SealBloodSkin))),
+                                             cor(samples$Age, samples$DNAmAge_SealBloodSkin)))
