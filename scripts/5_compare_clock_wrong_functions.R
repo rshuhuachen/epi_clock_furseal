@@ -87,3 +87,4 @@ ggplot(samples, aes(x = Age, y = pred_age_pinni.V1)) + geom_point(shape = 21, si
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age") +
   scale_fill_manual(values = c(clrs[6], clrs[7])) 
+
