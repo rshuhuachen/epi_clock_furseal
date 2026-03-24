@@ -1,7 +1,7 @@
 # the male-specific clock performs better than the combined clock, yet the female-specific clock did not
 # is this due to variation in sample size?
 # packages
-pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4, nestedcv)
+pacman::p_load(data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4, nestedcv)
 
 # set theme
 source("scripts/theme_ggplot.R")
@@ -15,16 +15,6 @@ betas_filtered_onlysig <- subset(betas_filtered, Probe_ID %in% age_cpgs$probe_id
 # metadata 
 load(file = "data/metadata_corrected.RData") 
 
-#### First model: use ALL filtered CpGs, both sexes, LOOCV ####
-# need to pick a lambda: use glmnet and cv.glmnet
-# elastic net: finds a small set of cpgs whose methylation best predicts age 
-# while avoiding overfitting
-# two penalties: 
-# lasso, selects a small # of cpgs
-# ridge: keeps correlated predictors but reduces their effect size
-# alpha = 1 then lasso, alpha = 0 then ridge. 
-# Strength of shrinkage with lambda
-
 set.seed(1908)
 
 # x: matrix, rows = samples, cols = CpGs (use M-values or Betas) 
@@ -34,17 +24,6 @@ matrix <- as.data.frame(t(betas_filtered[,-1]))
 colnames(matrix) <- betas_filtered$Probe_ID
 samples <- meta[match(rownames(matrix), meta$SID), ]
 
-# x = CpG numeric matrix
-# there are NA's for beta values with p > 0.05, but cv.glmnet requires complete data
-# we will therefore impute NA values by replacing the NA with the mean of nonmissing values
-
-### nooooo bc data leakage
-# col_means <- apply(matrix, 2, function(x) mean(x, na.rm = TRUE))
-# 
-# for(i in 1:ncol(matrix)) {
-#   matrix[is.na(matrix[,i]), i] <- col_means[i]
-# }
-
 x <- as.matrix(matrix)
 
 # y = chronological age (could consider a transformation)
@@ -52,12 +31,14 @@ y <- as.numeric(samples$Age)
 
 ### use own function LOOCV + impute 
 source("scripts/functions/function_loocv_glmnet.R")
+
 #### per sex ####
 
 males <- meta$SID[which(meta$Sex=="Male")]
 
-matrix_male <-matrix %>%
-  filter(rownames(matrix) %in% males) #n = 81
+males_select <- sample(males, size = 50)
+matrix_male <- matrix %>%
+  filter(rownames(matrix) %in% males_select) #n = 50
 
 samples_male <- meta[match(rownames(matrix_male), meta$SID), ]
 

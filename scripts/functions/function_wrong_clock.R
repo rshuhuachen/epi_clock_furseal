@@ -1,4 +1,4 @@
-### imputation using the full dataset. which again introduces noise
+### imputation using the full dataset. which introduces noise and data
 loocv_glmnet_clock_wrong_full_imputation <- function(
     x, y,
     alpha_set = seq(0.1, 1, by = 0.1),
@@ -69,77 +69,7 @@ loocv_glmnet_clock_wrong_full_imputation <- function(
        r2 = cor(preds, y)^2)
 }
 
-### doing all three wrong
-loocv_glmnet_clock_all_wrong <- function(
-    x, y,
-    alpha_set = seq(0.1, 1, by = 0.1),
-    nfolds_inner = 10,
-    standardize = TRUE,
-    type.measure = "mse"
-) {
-  
-  stopifnot(is.matrix(x), length(y) == nrow(x))
-  library(glmnet)
-  
-  n <- nrow(x)
-  
-  # --- WRONG: global imputation ---
-  global_means <- colMeans(x, na.rm = TRUE)
-  for (j in seq_len(ncol(x))) {
-    x[is.na(x[, j]), j] <- global_means[j]
-  }
-  
-  # --- WRONG: global hyperparameter tuning ---
-  set.seed(123)
-  foldid_full <- sample(seq_len(nfolds_inner), size = n, replace = TRUE)
-  
-  alpha_errors  <- numeric(length(alpha_set))
-  alpha_lambdas <- numeric(length(alpha_set))
-  
-  for (j in seq_along(alpha_set)) {
-    
-    # WRONG: folds vary per alpha
-    foldid_full <- sample(seq_len(nfolds_inner), size = n, replace = TRUE)
-    
-    cvfit <- cv.glmnet(
-      x, y,
-      alpha = alpha_set[j],
-      foldid = foldid_full,
-      standardize = standardize,
-      type.measure = type.measure
-    )
-    
-    alpha_errors[j]  <- min(cvfit$cvm)
-    alpha_lambdas[j] <- cvfit$lambda.min
-  }
-  
-  best_idx <- which.min(alpha_errors)
-  global_alpha  <- alpha_set[best_idx]
-  global_lambda <- alpha_lambdas[best_idx]
-  
-  preds <- numeric(n)
-  
-  for (i in seq_len(n)) {
-    
-    train_idx <- setdiff(seq_len(n), i)
-    
-    model <- glmnet(
-      x[train_idx, , drop = FALSE],
-      y[train_idx],
-      alpha = global_alpha,
-      lambda = global_lambda,
-      standardize = standardize
-    )
-    
-    preds[i] <- as.numeric(predict(model, newx = x[i, , drop = FALSE]))
-  }
-  
-  list(predictions = preds, observed = y,
-       mae = mean(abs(preds - y)),
-       rmse = sqrt(mean((preds - y)^2)),
-       cor = cor(preds, y),
-       r2 = cor(preds, y)^2)
-}
+
 # hyperparameter tuning on the full dataset instead of the training dataset, 
 # which leaks test information into model selection
 
@@ -174,11 +104,15 @@ loocv_glmnet_clock_wrong_full_tuning <- function(
   
   # --- WRONG: tune on FULL dataset ---
   set.seed(123)
-  foldid_full <- sample(
-    seq_len(nfolds_inner),
-    size = n,
-    replace = TRUE
-  )
+  
+  alpha_errors  <- numeric(length(alpha_set))
+  alpha_lambdas <- numeric(length(alpha_set))
+  
+  # correct fold fixing
+  set.seed(123)
+  foldid_inner <- sample(seq_len(nfolds_inner),
+                         size = length(y_train),
+                         replace = TRUE)
   
   alpha_errors  <- numeric(length(alpha_set))
   alpha_lambdas <- numeric(length(alpha_set))
@@ -189,8 +123,8 @@ loocv_glmnet_clock_wrong_full_tuning <- function(
       x,
       y,
       alpha = alpha_set[j],
-      foldid = foldid_full,
       standardize = standardize,
+      foldid = foldid_inner,
       type.measure = type.measure
     )
     
@@ -290,16 +224,9 @@ loocv_glmnet_clock_wrong_unfixed_folds <- function(
     # --- WRONG: folds differ per alpha ---
     for (j in seq_along(alpha_set)) {
       
-      foldid_inner <- sample(
-        seq_len(nfolds_inner),
-        size = length(y_train),
-        replace = TRUE
-      )
-      
       cvfit <- cv.glmnet(
         x_train, y_train,
         alpha = alpha_set[j],
-        foldid = foldid_inner,
         standardize = standardize,
         type.measure = type.measure
       )
@@ -327,3 +254,72 @@ loocv_glmnet_clock_wrong_unfixed_folds <- function(
        r2 = cor(preds, y)^2)
 }
 
+
+### doing all three wrong
+loocv_glmnet_clock_all_wrong <- function(
+    x, y,
+    alpha_set = seq(0.1, 1, by = 0.1),
+    nfolds_inner = 10,
+    standardize = TRUE,
+    type.measure = "mse"
+) {
+  
+  stopifnot(is.matrix(x), length(y) == nrow(x))
+  library(glmnet)
+  
+  n <- nrow(x)
+  
+  # --- WRONG: global imputation ---
+  global_means <- colMeans(x, na.rm = TRUE)
+  for (j in seq_len(ncol(x))) {
+    x[is.na(x[, j]), j] <- global_means[j]
+  }
+  
+  # --- WRONG: global hyperparameter tuning ---
+  set.seed(123)
+  foldid_full <- sample(seq_len(nfolds_inner), size = n, replace = TRUE)
+  
+  alpha_errors  <- numeric(length(alpha_set))
+  alpha_lambdas <- numeric(length(alpha_set))
+  
+  for (j in seq_along(alpha_set)) {
+    
+    # WRONG: folds vary per alpha
+    cvfit <- cv.glmnet(
+      x, y,
+      alpha = alpha_set[j],
+     standardize = standardize,
+      type.measure = type.measure
+    )
+    
+    alpha_errors[j]  <- min(cvfit$cvm)
+    alpha_lambdas[j] <- cvfit$lambda.min
+  }
+  
+  best_idx <- which.min(alpha_errors)
+  global_alpha  <- alpha_set[best_idx]
+  global_lambda <- alpha_lambdas[best_idx]
+  
+  preds <- numeric(n)
+  
+  for (i in seq_len(n)) {
+    
+    train_idx <- setdiff(seq_len(n), i)
+    
+    model <- glmnet(
+      x[train_idx, , drop = FALSE],
+      y[train_idx],
+      alpha = global_alpha,
+      lambda = global_lambda,
+      standardize = standardize
+    )
+    
+    preds[i] <- as.numeric(predict(model, newx = x[i, , drop = FALSE]))
+  }
+  
+  list(predictions = preds, observed = y,
+       mae = mean(abs(preds - y)),
+       rmse = sqrt(mean((preds - y)^2)),
+       cor = cor(preds, y),
+       r2 = cor(preds, y)^2)
+}

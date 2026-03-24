@@ -32,6 +32,7 @@ y <- as.numeric(samples$Age)
 
 ### Wrong: imputation on the full dataset instead of within the inner folds ####
 out_wrong_impute <- loocv_glmnet_clock_wrong_full_imputation(x = x, y = y)
+save(out_wrong_impute, file = "output/output_wrong_impute_alldata.RData")
 
 ### Wrong: imputation full dataset + hyperparameter tuning with the full dataset instead of training dataset ####
 
@@ -45,9 +46,26 @@ save(out_wrong_full_tuning, file = "output/output_wrong_full_tuning_alldata.RDat
 ### Wrong: unfixed folds
 
 out_wrong_unfixed_folds <- loocv_glmnet_clock_wrong_unfixed_folds(x = x, y = y)
+save(out_wrong_unfixed_folds, file = "output/output_wrong_unfixed_folds_alldata.RData")
+
+### Wrong: all
+
+out_wrong_all <- loocv_glmnet_clock_all_wrong(x = x, y = y)
+save(out_wrong_all, file = "output/output_wrong_all_alldata.RData")
+
+### compare the wrong ones #####
+compare_wrong <- data.frame("clock" = c(rep("Wrong impute", 4), rep("Wrong impute + full tuning", 4),
+                                             rep("Unfixed folds", 4),rep("All wrong", 4)), 
+                                 "what" = c(rep(c("MAE", "RSME", "cor", "r2"), times=4)),
+                                 "value" = c(out_wrong_impute$mae, out_wrong_impute$rmse, out_wrong_impute$cor, out_wrong_impute$r2,
+                                             out_wrong_full_tuning$mae, out_wrong_full_tuning$rmse, out_wrong_full_tuning$cor, out_wrong_full_tuning$r2,
+                                             out_wrong_unfixed_folds$mae, out_wrong_unfixed_folds$rmse, out_wrong_unfixed_folds$cor, out_wrong_unfixed_folds$r2,
+                                             out_wrong_all$mae, out_wrong_all$rmse, out_wrong_all$cor, out_wrong_all$r2))
+                                             
 
 
-### compare pinniped clock
+
+#### Compare pinniped clock ######
 pinni <- readxl::read_excel("data/robeck_etal_epiclock_pinnipeds.xlsx", sheet=1, col_names = F)
 
 # Extract intercept 
