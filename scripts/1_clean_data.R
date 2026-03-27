@@ -235,21 +235,33 @@ library(QuasR)
 library(Biostrings)
 
 # 1. Load your Reference Genome (FASTA file)
-genome_file <- "path/to/your_reference.fa"
+genome_file <- "data/refgenome/arcgaz_anc_h1.fa"
+probes <- fread("data/chip/GPL28271-57075.txt")
+probe_seqs <- as.data.frame(cbind(probes$ID, probes$SourceSeq))
+
+# Create FASTA lines
+fasta_lines <- paste0(">", probe_seqs$V1, "\n", probe_seqs$V2)
+
+# Write to file
+writeLines(fasta_lines, "data/chip/probeseqs.fa")
 
 # 2. Prepare Probe Sequences (create a fasta file of probe sequences)
 # You need a dataframe with probe names and sequences
 # For demonstration, creating a dummy fasta:
-probe_seqs <- DNAStringSet(c(
-  probe1 = "ATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCG",
-  probe2 = "GGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCCGGCC"
-))
+write.table(probe_seqs, "data/chip/probeseqs.txt", row.names=F, sep = "\t")
+probe_seqs <- Biostrings::DNAStringSet(probe_seqs$cg00000165)
 writeXStringSet(probe_seqs, file="horvath_probes.fa")
 
 # 3. Map probes
-proj <- qAlign(sampleFile = "horvath_probes.fa", 
+probe_seqs_txt <- data.frame("FileName" = paste0(getwd(), "/data/chip/probeseqs.fa"),
+                             "SampleName" = "probes")
+
+write.table(probe_seqs_txt, sep = "\t", file = "data/chip/probeseqs.txt", row.names=F)
+
+proj <- qAlign("data/chip/probeseqs.txt",
                genome = genome_file,
-               aligner = "Rbowtie") # Rbowtie is efficient for this
+               bisulfite = "undir", alignmentParameter = "-k 2 --strata --best -v 3") 
+save(proj, file = "output/alignment/qalign.RData")
 
 # 4. Extract alignment coordinates
 aligned_probes <- alignments(proj)
