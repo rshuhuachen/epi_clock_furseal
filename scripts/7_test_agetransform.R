@@ -9,8 +9,6 @@ source("scripts/theme_ggplot.R")
 # load filtered data
 
 load(file = "data/preprocessed/betas_filtered.RData")
-load(file = "output/preprocess/Probe_IDs_age_affected.RData")
-betas_filtered_onlysig <- subset(betas_filtered, Probe_ID %in% age_cpgs$probe_id)
 
 # metadata 
 load(file = "data/metadata_corrected.RData") 
@@ -26,22 +24,32 @@ samples <- meta[match(rownames(matrix), meta$SID), ]
 
 x <- as.matrix(matrix)
 
-# y = chronological age (could consider a transformation)
-y <- as.numeric(samples$Age)
+# y = chronological age (squared age)
+y <- as.numeric(log(samples$Age)+1) #
+y <- as.numeric(gsub("-Inf", "1", y))
 
-### use own function LOOCV + impute 
+### use o wn function LOOCV + impute 
 source("scripts/functions/function_loocv_glmnet.R")
 
-out <- loocv_glmnet_clock(x = x, y = y)
-save(out, file = "output/output_loocv_glmnet_allsamples_transform.RData")
+out <- loocv_glmnet_clock(x = x, y = y) 
 
-# 
+# mae and rmse should be calculated on un-convered age
+mean(abs(expm1(out$predictions) - expm1(out$observed))) #mae = 4.27
+sqrt(mean((expm1(out$predictions) - expm1(out$observed))^2)) # mae = 6.25
+
+#save(out, file = "output/output_loocv_glmnet_allsamples_transform_squared.RData")
+save(out, file = "output/output_loocv_glmnet_allsamples_naturallog.RData")
+
+# wtih ^2: mae = 38.4, rmse = 51.5, cor = 0.63, r2 = 0.39
+# cor = 0.925, r2 = 0.856
 samples <- cbind(samples, pred_age = out$predictions)
 
-ggplot(samples, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black",aes(fill = Sex)) + 
+ggplot(samples, aes(x = Age, y = expm1(pred_age))) + geom_point(shape = 21, size = 3, col = "black",aes(fill = Sex)) + 
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age") +
   scale_fill_manual(values = c(clrs[6], clrs[7])) -> plot_clock_all
+
+plot_clock_all
 
 ggsave(plot_clock_all, file = "plots/plot_clock_out_allsamples_transform.png", width=12, height=10)
 

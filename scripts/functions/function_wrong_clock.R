@@ -111,7 +111,7 @@ loocv_glmnet_clock_wrong_full_tuning <- function(
   # correct fold fixing
   set.seed(123)
   foldid_inner <- sample(seq_len(nfolds_inner),
-                         size = length(y_train),
+                         size = length(y),
                          replace = TRUE)
   
   alpha_errors  <- numeric(length(alpha_set))

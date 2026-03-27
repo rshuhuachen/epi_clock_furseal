@@ -103,7 +103,7 @@ coef_df <- coef_df %>% mutate(coef_bi = as.factor(case_when(
   coefficient < 0 ~ "negative"
 )))
 
-save(coef_df, file = "output/clock_coef_all.RData")
+save(coef_df, file = "output/clock/clock_coef_all.RData")
 
 #### per sex ####
 

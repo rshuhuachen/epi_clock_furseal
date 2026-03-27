@@ -48,9 +48,9 @@ y_male <- as.numeric(samples_male$Age)
 #### cv per sex ####
 # male
 out_male <- loocv_glmnet_clock(x = x_male, y = y_male)
-save(out_male, file = "output/output_loocv_glmnet_males.RData")
+save(out_male, file = "output/output_loocv_glmnet_males_50samples.RData")
 
-# MAE = 1.60, RMSE = 2.03, Pearson correlation = 0.86, R2 = 0.74
+# MAE = 1.83, RMSE = 2.24, Pearson correlation = 0.86, R2 = 0.74, n = 174
 
 samples_male <- cbind(samples_male, pred_age = out_male$predictions)
 
@@ -58,7 +58,7 @@ ggplot(samples_male, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size =
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_male
 
-ggsave(plot_clock_male, file = "plots/plot_clock_out_males.png", width=12, height=10)
+ggsave(plot_clock_male, file = "plots/plot_clock_out_males_50samples.png", width=12, height=10)
 
 # final model
 
