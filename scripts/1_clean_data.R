@@ -202,12 +202,13 @@ betas_probefilter_t <- betas_probefilter_t %>% mutate(perc_failed = rowSums(is.n
 betas_samplefilter <- subset(betas_probefilter_t, perc_failed <= 30) # only keep samples with < 30% failed probes
 excluded_samples <- rownames(subset(betas_probefilter_t, perc_failed > 30)) # only keep samples with < 30% failed probes
 #"AGM19045" "AGF94081" "AGP02098" "AGF94042"
+# "AGM19045" "AGM20042" "AGF94081" "AGP02098" "AGF95006" "AGF94131" "AGF94042" "AGM20015" "AGF94008" if set to 10!
 
 betas_filtered <- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
 betas_filtered <- tibble::rownames_to_column(as.data.frame(betas_filtered), var = "Probe_ID")
 
 nrow(betas_filtered) #23,050 probes
-ncol(betas_filtered)-1 # 131 samples, minus probe_id
+ncol(betas_filtered)-1 # 131 samples, minus probe_id / 126 with threshold of 10
 
 #### save ####
 save(betas_filtered, file = "data/preprocessed/betas_filtered.RData")
