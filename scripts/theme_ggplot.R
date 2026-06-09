@@ -19,15 +19,7 @@ theme_set(theme_classic() + theme(title = element_text(size=18),
 #pacman::p_load(viridis, prismatic, ggsci)
 #clrs <- viridis::inferno(n = 16) %>% color()
 #clrs2 <- viridis::turbo(n = 16) %>% color()
-clrs <- c("#284651", "#d34e38", "#54b9c5", "#efefef", "#8e8e99", "#F2CC8F", "#861657", "#CFEE9E",
-          "#f49c84", "#ec7c64", "#f4b4a4", "#bccccc", "#3c5587", "#FFBC42", "#8DAA91",
-          "#7E6148", "#06a088")  #from ggsci:npg + additions
+palette <- colorBlindness::paletteMartin
 
-clrs_hunting <- c("#001524", "#15616D","#78290F", "#FF7D00", "#FFDDAD" )
-clrs_related <- c("#3c5587","#f49c84","#FFBC42","#06a088","#861657","#7E6148")
-clr_gerp <- "#d34e38" 
-clr_high <- "#284651"
-clr_froh <- "#8DAA91" 
-clr_grey <- "#8e8e99"
-clr_highlight <- "#FFBC42" 
-clr_2 <- c("#bccccc", "#8e8e99")
+clrs_sex <- as.vector(c(palette["Heliotrope"], palette["MangoTango"]))
+clrs_batch <- as.vector(c(palette["Black"], palette["RedBerry"]))

@@ -5,8 +5,8 @@ function_model_lmer <- function(df){tryCatch({
   
   # model age
   m_age <- lmerTest::lmer(mval ~ Age + (1|Project), df)
-  m_sex <- lmerTest::lmer(mval ~ Sex + (1|Project), df)
-  m_inter <- lmerTest::lmer(mval ~ Age * Sex + (1|Project), df)
+  m_sex <- lmerTest::lmer(mval ~ Sex + (1|Project), subset(df, SID != "AGP10195"))
+  m_inter <- lmerTest::lmer(mval ~ Age * Sex + (1|Project), subset(df, SID != "AGP10195"))
   
   # fixed effects
   age_estimate <- coef(summary(m_age))["Age", "Estimate"]
