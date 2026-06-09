@@ -65,9 +65,9 @@ qcs_df <- do.call(rbind, lapply(qcs, as.data.frame))
 
 ### 3: load idats and normalise data ####
 # the opensesame function is a wrapper of noob + nonlinear dye bias correction + pOOBAH masking
-betas_unmasked <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) 
+betas_unmasked <- openSesame(idat_dir, platform = "Mammal40", prep="SHCDPB", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) 
 
-pvals <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
+pvals <- openSesame(idat_dir, platform = "Mammal40", prep="SHCDPB", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
 
 # manually mask beta values with a p-value of > 0.01
 
