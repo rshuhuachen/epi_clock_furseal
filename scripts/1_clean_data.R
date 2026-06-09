@@ -65,9 +65,9 @@ qcs_df <- do.call(rbind, lapply(qcs, as.data.frame))
 
 ### 3: load idats and normalise data ####
 # the opensesame function is a wrapper of noob + nonlinear dye bias correction + pOOBAH masking
-betas_unmasked <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) 
+betas_unmasked <- openSesame(idat_dir, platform = "Mammal40", prep="SHCDPB", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) 
 
-pvals <- openSesame(idat_dir, platform = "Mammal40", prep="S", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
+pvals <- openSesame(idat_dir, platform = "Mammal40", prep="SHCDPB", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) 
 
 # manually mask beta values with a p-value of > 0.01
 
@@ -187,7 +187,7 @@ betas_mani <- betas_mani %>% mutate(perc_failed = rowSums(is.na(across(c(2:ncol(
 
 betas_probefilter <- subset(betas_mani, perc_failed < 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k
 
-nrow(betas_probefilter) #23,050
+nrow(betas_probefilter) #23,547
 
 #### exclude samples that have >30% failed probes ####
 betas_probefilter_t <- t(betas_probefilter[,-ncol(betas_probefilter)]) #transpose
@@ -207,7 +207,7 @@ excluded_samples <- rownames(subset(betas_probefilter_t, perc_failed > 30)) # on
 betas_filtered <- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
 betas_filtered <- tibble::rownames_to_column(as.data.frame(betas_filtered), var = "Probe_ID")
 
-nrow(betas_filtered) #23,050 probes
+nrow(betas_filtered) #23,547 probes
 ncol(betas_filtered)-1 # 131 samples, minus probe_id / 126 with threshold of 10
 
 #### save ####
@@ -249,9 +249,9 @@ writeLines(fasta_lines, "data/chip/probeseqs.fa")
 # 2. Prepare Probe Sequences (create a fasta file of probe sequences)
 # You need a dataframe with probe names and sequences
 # For demonstration, creating a dummy fasta:
-write.table(probe_seqs, "data/chip/probeseqs.txt", row.names=F, sep = "\t")
-probe_seqs <- Biostrings::DNAStringSet(probe_seqs$cg00000165)
-writeXStringSet(probe_seqs, file="horvath_probes.fa")
+# write.table(probe_seqs, "data/chip/probeseqs.txt", row.names=F, sep = "\t")
+# probe_seqs <- Biostrings::DNAStringSet(probe_seqs$cg00000165)
+# writeXStringSet(probe_seqs, file="horvath_probes.fa")
 
 # 3. Map probes
 probe_seqs_txt <- data.frame("FileName" = paste0(getwd(), "/data/chip/probeseqs.fa"),
@@ -261,7 +261,8 @@ write.table(probe_seqs_txt, sep = "\t", file = "data/chip/probeseqs.txt", row.na
 
 proj <- qAlign("data/chip/probeseqs.txt",
                genome = genome_file,
-               bisulfite = "undir", alignmentParameter = "-k 2 --strata --best -v 3") 
+               bisulfite = "no", alignmentParameter = "-k 2 -v 3") 
+
 save(proj, file = "output/alignment/qalign.RData")
 
 # 4. Extract alignment coordinates
