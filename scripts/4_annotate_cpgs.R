@@ -26,11 +26,11 @@ data <- left_join(out_lmer, probes[,c("ID", "Human.CHR", "Dog.CanFam3.1_seqnames
 
 ### investigate sex-sinked cpgs ####
 sig_sex <- subset(data, sig_sex == "sig")
-prop_cpg <- as.data.frame(summary(as.factor(sig_sex$Human.CHR)))
+prop_cpg <- as.data.frame(summary(as.factor(sig_sex$Dog.CanFam3.1_seqnames)))
 prop_cpg <- prop_cpg %>% rownames_to_column(var = "chr")
 names(prop_cpg)[2] <- "n_sig_sex"
 
-prop_cpg_all <- as.data.frame(summary(as.factor(probes$Human.CHR)))
+prop_cpg_all <- as.data.frame(summary(as.factor(probes$Dog.CanFam3.1_seqnames)))
 prop_cpg_all <- prop_cpg_all %>% rownames_to_column(var = "chr")
 names(prop_cpg_all)[2] <- "n_all"
 
@@ -38,7 +38,17 @@ prop_cpg <- left_join(prop_cpg, prop_cpg_all, by = "chr")
 prop_cpg <- prop_cpg %>% mutate(prop = n_sig_sex/n_all)
 prop_cpg$chr_nr <- (gsub("chr", "", prop_cpg$chr))
 prop_cpg$chr_nr <- factor(prop_cpg$chr_nr, levels = c(1:22, "X", "Y"))
-ggplot(prop_cpg, aes(x = chr_nr, y = prop)) + geom_col() + geom_hline(yintercept = 7539/(7539+15511)) + theme_classic() -> prop_sig_plot
+
+# binomial test X chr
+binom.test(x = prop_cpg$n_sig_sex[which(prop_cpg$chr =="X")], # x = number of successes = n sig CpG on X chr
+           n = nrow(sig_sex), # number of trials = number of significant CpGs
+           p = prop_cpg$n_all[which(prop_cpg$chr =="X")]/sum(prop_cpg$n_all)) # hypothesized probability of success = proportional to number of cpgs on X / total nr cpgs
+
+binom.test(x = prop_cpg$n_sig_sex[which(prop_cpg$chr =="17")], # x = number of successes = n sig CpG on X chr
+           n = nrow(sig_sex), # number of trials = number of significant CpGs
+           p = prop_cpg$n_all[which(prop_cpg$chr =="17")]/sum(prop_cpg$n_all)) # hypothesized probability of success = proportional to number of cpgs on X / total nr cpgs
+
+ggplot(subset(prop_cpg, !is.na(chr_nr)), aes(x = chr_nr, y = prop)) + geom_col() + geom_hline(yintercept = 7539/(7539+15511)) + theme_classic() -> prop_sig_plot
 prop_sig_plot
 ggsave(prop_sig_plot, filename="plots/plot_sig_sex_per_chr.png", width=12,height=10)
 
