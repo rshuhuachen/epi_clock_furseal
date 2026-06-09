@@ -3,7 +3,7 @@
 
 ### 1: load packages and data ####
 # packages
-pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, ggplot2, lme4, lmerTest)
+pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, ggplot2, lme4, lmerTest, colorBlindness)
 
 # set theme
 source("scripts/theme_ggplot.R")
@@ -178,6 +178,8 @@ ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) +
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
   labs(x = expression("Age estimate"), y = "-log10(p-value)") +
   scale_color_manual(values=c(clrs[1], clrs[2])) +
+  geom_hline(yintercept=0.05, col="darkred", linetype="dotted")+
+  geom_vline(xintercept=0, col="darkred", linetype="dotted")+
    theme(legend.position="none") -> volcano_age
 
 volcano_age

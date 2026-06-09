@@ -9,7 +9,6 @@ source("scripts/theme_ggplot.R")
 
 load(file = "data/preprocessed/betas_filtered.RData")
 load(file = "output/preprocess/Probe_IDs_age_affected.RData")
-betas_filtered_onlysig <- subset(betas_filtered, Probe_ID %in% age_cpgs$probe_id)
 
 # metadata 
 load(file = "data/metadata_corrected.RData") 
@@ -54,19 +53,23 @@ source("scripts/functions/function_loocv_glmnet.R")
 out <- loocv_glmnet_clock(x = x, y = y)
 save(out, file = "output/output_loocv_glmnet_allsamples.RData")
 
-# mae = 1.83, rmse = 2.48, cor = 0.82, r2 = 0.67
 samples <- cbind(samples, pred_age = out$predictions)
 
-ggplot(samples, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black",aes(fill = Sex)) + 
+ggplot(samples, aes(x = Age, y = pred_age)) + 
+  geom_point(shape = 21, size = 3, col = "black", position="jitter", aes(fill = Sex)) + 
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age") +
   scale_fill_manual(values = c(clrs[6], clrs[7])) -> plot_clock_all
-  
+
+plot_clock_all
+
 ggsave(plot_clock_all, file = "plots/plot_clock_out_allsamples.png", width=12, height=10)
 
-samples$residual_all <- samples$Age - samples$pred_age
+samples$residual <- samples$Age - samples$pred_age
+prediction <- samples[,c("SID", "Age", "pred_age", "residual")]
+save(prediction, file = "output/predicted_ages.RData")
 
-summary(lm(residual_all ~ Sex, data = samples)) #ns
+summary(lm(residual ~ Sex, data = samples)) #ns
 
 # final model
 
@@ -107,11 +110,11 @@ save(coef_df, file = "output/clock/clock_coef_all.RData")
 
 #### per sex ####
 
-males <- meta$SID[which(meta$Sex=="Male")]
+males <- meta$SID[which(meta$Sex=="Male" & meta$SID !="AGP10195")]
 females <- meta$SID[which(meta$Sex=="Female")]
 
 matrix_male <-matrix %>%
-  filter(rownames(matrix) %in% males) #n = 81
+  filter(rownames(matrix) %in% males) #n = 80
 matrix_female <-matrix %>%
   filter(rownames(matrix) %in% females) # n = 50
 
@@ -129,7 +132,7 @@ y_female <- as.numeric(samples_female$Age)
 adults <- meta$SID[which(meta$Age>0)]
 
 matrix_adults <-matrix %>%
-  filter(rownames(matrix) %in% adults) #n = 81
+  filter(rownames(matrix) %in% adults) #n = 113
 
 samples_adults <- meta[match(rownames(matrix_adults), meta$SID), ]
 
@@ -141,13 +144,13 @@ y_adults <- as.numeric(samples_adults$Age)
 out_male <- loocv_glmnet_clock(x = x_male, y = y_male)
 save(out_male, file = "output/output_loocv_glmnet_males.RData")
 
-# MAE = 1.60, RMSE = 2.03, Pearson correlation = 0.86, R2 = 0.74
-
 samples_male <- cbind(samples_male, pred_age = out_male$predictions)
 
 ggplot(samples_male, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, fill = clrs[7],col = "black") + 
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_male
+
+plot_clock_male
 
 ggsave(plot_clock_male, file = "plots/plot_clock_out_males.png", width=12, height=10)
 
@@ -198,6 +201,8 @@ samples_female <- cbind(samples_female, pred_age = out_female$predictions)
 ggplot(samples_female, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, fill = clrs[6], col = "black") + 
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_female
+
+plot_clock_female
 
 ggsave(plot_clock_female, file = "plots/plot_clock_out_females.png", width=12, height=10)
 
@@ -250,6 +255,8 @@ samples_adult <- cbind(samples_adults, pred_age = out_adult$predictions)
 ggplot(samples_adult, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black") + 
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_adult
+
+plot_clock_adult
 
 ggsave(plot_clock_adult, file = "plots/plot_clock_out_adults.png", width=12, height=10)
 

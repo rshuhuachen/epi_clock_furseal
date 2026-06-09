@@ -23,3 +23,4 @@ palette <- colorBlindness::paletteMartin
 
 clrs_sex <- as.vector(c(palette["Heliotrope"], palette["MangoTango"]))
 clrs_batch <- as.vector(c(palette["Black"], palette["RedBerry"]))
+clrs<-as.vector(palette)
