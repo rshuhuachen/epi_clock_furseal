@@ -70,6 +70,7 @@ prediction <- samples[,c("SID", "Age", "pred_age", "residual")]
 save(prediction, file = "output/predicted_ages.RData")
 
 summary(lm(residual ~ Sex, data = samples)) #ns
+summary(lm(residual ~ Sex + Age, data = samples)) #sex sig (male is under) and increased residual with age
 
 # final model
 
