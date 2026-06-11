@@ -114,7 +114,7 @@ fig1 <- cowplot::plot_grid(volcano_sex, prop_sig_plot, example_sex_1, example_se
 
 ggsave(fig1, file = "plots/main/fig1.png", width = 16, height=14)
 
-#### Figure 2 age ####
+#### Figure 2 age and clock ####
 
 ## plots
 p_thres_age <- subset(out_lmer, sig_age == "sig") %>% arrange(desc(age_pval))
@@ -127,6 +127,19 @@ ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) +
   theme(legend.position="none") -> volcano_age
 
 volcano_age
+
+##### 2b epi clock residuals #####
+load(file = "output/predicted_ages.RData")
+prediction <- left_join(prediction, meta[,c("SID", "Sex")])
+
+ggplot(prediction, aes(x = Age, y = pred_age)) + 
+  geom_point(shape = 21, size = 3, col = "black", aes(fill = Sex)) + 
+  geom_smooth(method='lm') + 
+  labs(x = "Chronological age", y = "Epigenetic age") +
+  geom_abline(intercept=0, slope = 1, col = "darkred", linetype = "dotted")+
+  scale_fill_manual(values = c(clrs[6], clrs[7])) -> plot_clock_all
+
+plot_clock_all
 
 
 #### Figure 3 interaction
