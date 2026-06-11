@@ -8,14 +8,13 @@ pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, ggplot2, lme4,
 # set theme
 source("scripts/theme_ggplot.R")
 
-# load filtered data
+# metadata
+load(file = "data/metadata_corrected.RData") 
 
+# load filtered data
 load(file = "data/preprocessed/betas_filtered.RData")
 subset(meta, SID %in% names(betas_filtered)) -> main
 summary(as.factor(main$Sex))
-
-# metadata
-load(file = "data/metadata_corrected.RData") 
 
 ### 2: Data checks ####
 
@@ -152,12 +151,10 @@ list_betas <- betas_long %>% group_split(Probe_ID)
 
 ## load function that tests for age and sex effects
 ### run the model in parallel per CpG site (list item)
-source("scripts/functions/age_sex_modelpercpg.R")
+source("scripts/functions/age_sex_modelpercpg.R") # this excludes the two ID with unclear sex
 out_lmer_raw <- parallel::mclapply(list_betas, function_model_lmer, mc.cores=8) 
 out_lmer <- do.call(rbind.data.frame, out_lmer_raw)
 out_lmer[,c(2:ncol(out_lmer))] <- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)
-
-save(out_lmer, file = "output/preprocess/lmer_out.RData")
 
 ### make volcano plots
 out_lmer$age_qval <- p.adjust(out_lmer$age_pval, method="fdr", n = nrow(out_lmer))
@@ -173,6 +170,8 @@ out_lmer <- out_lmer %>% mutate(sig_age = case_when(age_qval < 0.05 ~ "sig", TRU
                                 sig_age_inter = case_when(age_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
                                 sig_sex_inter = case_when(sex_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
                                 sig_inter = case_when(inter_qval < 0.05 ~ "sig", TRUE ~ "nonsig"))
+
+save(out_lmer, file = "output/preprocess/lmer_out.RData")
 
 ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
@@ -213,11 +212,4 @@ ggplot(subset(betas_long, Probe_ID == "cg21329721"),
   geom_point(size=3) + geom_smooth() + 
   scale_colour_manual(values = c(clrs[6], clrs[7])) +
   labs(x = "Age", y = "Beta value") # most sig sex effect
-
-### pre-selection ####
-# optional: pre-select CpGs by variance (e.g. only use most variable or age-associated probes)
-
-age_cpgs <- subset(out_lmer, sig_age == "sig") #11,764 cpgs
-age_cpgs <- age_cpgs %>% select(probe_id)
-save(age_cpgs, file = "output/preprocess/Probe_IDs_age_affected.RData")
 

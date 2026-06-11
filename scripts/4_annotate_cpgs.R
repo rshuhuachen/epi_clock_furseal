@@ -7,20 +7,6 @@ load(file="output/preprocess/lmer_out.RData")
 probes <- fread(file="data/chip/GPL28271-57075.txt")
 probes <- subset(probes, ID %in% out_lmer$probe_id)
 
-out_lmer$age_qval <- p.adjust(out_lmer$age_pval, method="fdr", n = nrow(out_lmer))
-out_lmer$sex_qval <- p.adjust(out_lmer$sex_pval, method="fdr", n = nrow(out_lmer))
-out_lmer$inter_qval <- p.adjust(out_lmer$inter_pval, method="fdr", n = nrow(out_lmer))
-
-out_lmer$sex_qval_inter <- p.adjust(out_lmer$sex_pval_inter, method="fdr", n = nrow(out_lmer))
-out_lmer$age_qval_inter <- p.adjust(out_lmer$age_pval_inter, method="fdr", n = nrow(out_lmer))
-
-
-out_lmer <- out_lmer %>% mutate(sig_age = case_when(age_qval < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_sex = case_when(sex_qval < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_age_inter = case_when(age_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_sex_inter = case_when(sex_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_inter = case_when(inter_qval < 0.05 ~ "sig", TRUE ~ "nonsig"))
-
 data <- left_join(out_lmer, probes[,c("ID", "Human.CHR", "Dog.CanFam3.1_seqnames", "Dog.CanFam3.1_SYMBOL", "Dog.CanFam3.1_main_Categories")], by = c("probe_id" = "ID"))
 
 

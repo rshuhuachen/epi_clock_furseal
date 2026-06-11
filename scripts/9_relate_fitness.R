@@ -2,6 +2,7 @@ library(readxl); library(dplyr)
 fitness <- read_excel("data/fitness_data_epi_males[37].xlsx")
 effort <- read_excel("data/days_ashore_epi_males[39].xlsx")
 load(file = "output/predicted_ages.RData")
+write.csv(prediction, file = "output/predicted_ages.csv", row.names = F, quote=F)
 
 load(file = "data/metadata_corrected.RData") 
  
@@ -53,6 +54,10 @@ summary(lm(residual ~ years_before, data = tenure)) # sig positive! more years, 
 ggplot(tenure, aes(x = residual, y = days_before)) + geom_smooth(method='lm') + geom_point()
 ggplot(tenure, aes(x = residual, y = years_before)) + geom_smooth(method='lm') + geom_point()
 
+#inbreeding
+summary(lm(residual ~ sMLH_39msat, data = tenure)) # NS
+ggplot(tenure, aes(x = residual, y = sMLH_39msat)) + geom_smooth(method='lm') + geom_point()
+
 #### female data ####
 data_f <- read_excel("data/Wrangled_metadata_2025.xlsx")
 females <- subset(meta, Sex == "Female" & Age > 0)
@@ -91,9 +96,13 @@ pups_per_mom <- left_join(pups_cum, prediction[,c("SID", "pred_age", "residual")
 ggplot(pups_per_mom, aes(x = residual)) + geom_histogram()
 
 summary(lm(residual ~ pups_before, data = pups_per_mom)) # sig positive! more pups, higher residual (higher age)
-#control for SAM / birth year
+# control for SAM of birth year but could be sex-specific, given year then SAM also affects that reproduce
+# average SAM across last years
 
 ggplot(pups_per_mom, aes(x = residual, y = pups_before)) + geom_smooth(method='lm') + geom_point()
+
+pups_per_mom <- left_join(pups_per_mom, sMLH_msats_all_genotyped_individuals, by = c("SID" = "SampleID"))
+summary(lm(residual ~ sMLH_9msat, data = pups_per_mom))
 
 ##### now model pups - BW: development ####
 
