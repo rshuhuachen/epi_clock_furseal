@@ -261,12 +261,13 @@ plot_clock_adult
 
 ggsave(plot_clock_adult, file = "plots/plot_clock_out_adults.png", width=12, height=10)
 
-##### Then: bootstrap - consistent selection of the same CpG sites? ######
+#### Then: bootstrap - consistent selection of the same CpG sites? ######
 
 source("scripts/functions/function_bootstrap.R")
 
 #### all samples
 boot_all <- bootstrap_cpg_stability(x = x, y = y, alpha = final_alpha, lambda = final_lambda, n_boot = 500, seed = 123)
+
 ggplot(boot_all, aes(x = stability)) +
   geom_histogram(binwidth = 0.05, fill = "steelblue", color = "white") +
   labs(
@@ -276,6 +277,7 @@ ggplot(boot_all, aes(x = stability)) +
   ) +
   theme_minimal()
 
+save(boot_all, file = "output/bootstrap_allsamples.RData")
 
 final_coef <- as.matrix(coef(final_model))[-1, , drop = FALSE]
 

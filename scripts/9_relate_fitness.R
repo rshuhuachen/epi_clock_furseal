@@ -1,17 +1,35 @@
-library(readxl); library(dplyr)
+pacman::p_load(readxl, dplyr, data.table)
 fitness <- read_excel("data/fitness_data_epi_males[37].xlsx")
 effort <- read_excel("data/days_ashore_epi_males[39].xlsx")
 load(file = "output/predicted_ages.RData")
-write.csv(prediction, file = "output/predicted_ages.csv", row.names = F, quote=F)
+#write.csv(prediction, file = "output/predicted_ages.csv", row.names = F, quote=F)
 
 load(file = "data/metadata_corrected.RData") 
- 
+
+# sam data
+#~~ Add SAM index to the df with male counts per year
+sam <- read.table("data/newsam.1957.2007.seas.txt", header = T) %>%
+  rownames_to_column("year") %>%
+  mutate(year = as.numeric(year)) %>%
+  mutate(annual_mean = as.numeric(ANN)) %>%
+  select(year, annual_mean)
+
+# Simple LM
+summary(lm(sam$annual_mean ~  sam$year))
+
+# Year and SAM are correlated. Create detrended SAM variable (= residuals from the lm on SAM)
+detrend <- function(x) resid(lm(x ~ seq(x)))
+
+sam$detrended_annual_mean <- detrend(sam$annual_mean) # where you pass annual SAM values from the entire time series
+
+#### calculate fitness proxy ####
+
 # adults only
 males <- subset(meta, Sex == "Male" & Age > 0)
 
 # for adult males we want: total days present before sampling year 
 #(because sampling is done at the start of the season) and total number of years present before that year
-tenure <- left_join(males[,c("SID", "Age")], fitness[,c("SampleID", "uniqueID", "PupBirthyear", "SamplingYear", "sMLH_39msat")], by = c("SID" = "SampleID"))
+tenure <- left_join(males[,c("SID", "Age")], fitness[,c("SampleID", "uniqueID", "PupBirthyear", "SamplingYear", "sMLH_9msat", "sMLH_39msat")], by = c("SID" = "SampleID"))
 
 # several accidental recaptures, so same unique ID - year have different sample IDs. manually correct
 tenure$SID[which(tenure$uniqueID == "ID_V9_10500" & tenure$SamplingYear == 2015)]
@@ -47,16 +65,16 @@ tenure <- left_join(tenure, prediction[,c("SID", "pred_age", "residual")], by = 
 # model
 ggplot(tenure, aes(x = residual)) + geom_histogram()
 
-# both very zero-inflated and right-tailed, use MASS
-summary(lm(residual ~ days_before, data = tenure)) # sig positive! more days, higher residual (higher age)
-summary(lm(residual ~ years_before, data = tenure)) # sig positive! more years, higher residual (higher age)
+# merge with sam
+tenure <- left_join(tenure, sam, by = c("PupBirthyear" = "year")) # birthyear
+summary(lmerTest::lmer(residual ~ days_before + detrended_annual_mean + (1|SamplingYear), data = tenure)) # sig positive! more days, higher residual (higher age)
+
+summary(lmerTest::lmer(residual ~ years_before + detrended_annual_mean + (1|SamplingYear), data = tenure)) # sig positive! more years, higher residual (higher age)
 
 ggplot(tenure, aes(x = residual, y = days_before)) + geom_smooth(method='lm') + geom_point()
 ggplot(tenure, aes(x = residual, y = years_before)) + geom_smooth(method='lm') + geom_point()
 
-#inbreeding
-summary(lm(residual ~ sMLH_39msat, data = tenure)) # NS
-ggplot(tenure, aes(x = residual, y = sMLH_39msat)) + geom_smooth(method='lm') + geom_point()
+save(tenure, file = "output/tenure_data.RData")
 
 #### female data ####
 data_f <- read_excel("data/Wrangled_metadata_2025.xlsx")
@@ -92,10 +110,14 @@ pups_cum <- mother_ids %>%
 # merge with acceleration
 pups_per_mom <- left_join(pups_cum, prediction[,c("SID", "pred_age", "residual")], by = "SID")
 
+# merge with sam
+pups_per_mom <- left_join(pups_per_mom, sam, by = c("birthyear" = "year")) # birthyear
+
 # model
 ggplot(pups_per_mom, aes(x = residual)) + geom_histogram()
 
 summary(lm(residual ~ pups_before, data = pups_per_mom)) # sig positive! more pups, higher residual (higher age)
+summary(lmerTest::lmer(residual ~ pups_before + detrended_annual_mean + (1|birthyear), data = pups_per_mom))
 # control for SAM of birth year but could be sex-specific, given year then SAM also affects that reproduce
 # average SAM across last years
 
@@ -103,15 +125,33 @@ ggplot(pups_per_mom, aes(x = residual, y = pups_before)) + geom_smooth(method='l
 
 pups_per_mom <- left_join(pups_per_mom, sMLH_msats_all_genotyped_individuals, by = c("SID" = "SampleID"))
 summary(lm(residual ~ sMLH_9msat, data = pups_per_mom))
+save(pups_per_mom, file = "output/pups_per_mom.RData")
 
 ##### now model pups - BW: development ####
 
 pups <- subset(meta, Age == 0)
-pups <- left_join(pups[,c("SID", "Sex")], data_f[,c("PupTissueID", "PupWeight")], by = c("SID" = "PupTissueID"))
+pups <- left_join(pups[,c("SID", "Sex")], data_f[,c("PupTissueID", "PupWeight", "PupBirthyear")], by = c("SID" = "PupTissueID"))
 pups <- left_join(pups, prediction[,c("SID", "pred_age", "residual")], by = "SID")
+
+save(pups, file = "output/pups_weight.RData")
 
 # model
 ggplot(pups, aes(x = residual)) + geom_histogram()
-summary(lm(residual ~ PupWeight + Sex, data = pups)) # NS
+summary(lmerTest::lmer(residual ~ PupWeight + Sex + (1|PupBirthyear), data = pups)) # NS
 ggplot(pups, aes(x = residual, y = PupWeight)) + geom_smooth(method='lm') + geom_point()
+
+### model inbreeding both for males and females ####
+#inbreeding
+
+smlh <- read_excel("data/sMLH_msats_all_genotyped_individuals.xlsx")
+pups_per_mom <- left_join(pups_per_mom, smlh[,c("SampleID", "sMLH_9msat", "sMLH_39msat")], by = c("SID" = "SampleID"))
+pups_per_mom$SamplingYear = pups_per_mom$year
+tenure$Sex <- "Male"
+pups_per_mom$Sex <- "Female"
+inbreeding <- rbind(tenure[,c("SID", "residual", "SamplingYear", "sMLH_9msat", "sMLH_39msat", "Sex")],
+                    pups_per_mom[,c("SID", "residual", "SamplingYear", "sMLH_9msat", "sMLH_39msat", "Sex")])
+
+summary(lmerTest::lmer(residual ~ sMLH_39msat + Sex + (1|SamplingYear), data = inbreeding)) # NS
+summary(lmerTest::lmer(residual ~ sMLH_9msat + Sex + (1|SamplingYear), data = inbreeding)) # NS
+ggplot(inbreeding, aes(x = residual, y = sMLH_39msat)) + geom_smooth(method='lm') + geom_point()
 
