@@ -1,6 +1,6 @@
 ### here we will build the lock using glmnet ###
 # packages
-pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4, nestedcv)
+pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4)
 
 # set theme
 source("scripts/theme_ggplot.R")
@@ -65,12 +65,20 @@ plot_clock_all
 
 ggsave(plot_clock_all, file = "plots/plot_clock_out_allsamples.png", width=12, height=10)
 
-samples$residual <- samples$Age - samples$pred_age
-prediction <- samples[,c("SID", "Age", "pred_age", "residual")]
+samples$diff <- samples$Age - samples$pred_age
+
+# residuals
+
+model <- lm(pred_age ~ Age, data = samples)
+samples$residual <- residuals(model)
+
+prediction <- samples[,c("SID", "Age", "pred_age", "diff", "residual")]
 save(prediction, file = "output/predicted_ages.RData")
 
 summary(lm(abs(residual) ~ Sex, data = samples)) #ns
-summary(lm(abs(residual) ~ Sex + Age, data = samples)) #sex sig (male is under) and increased residual with age
+summary(lm(abs(residual) ~ Sex + Age, data = samples)) #ns
+summary(lm(residual ~ Sex, data = samples)) #sig
+summary(lm(residual ~ Sex + Age, data = samples)) #sig sex
 
 # final model
 
@@ -92,6 +100,9 @@ final_model <- glmnet(x = x_final,
                       alpha = final_alpha,
                       lambda = final_lambda,
                       standardize = T)
+
+save(final_model, file = "output/final_model.RData")
+
 #extract coef
 coef_mat <- as.matrix(coef(final_model))
 

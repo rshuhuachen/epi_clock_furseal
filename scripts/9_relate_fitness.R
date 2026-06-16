@@ -12,7 +12,7 @@ sam <- read.table("data/newsam.1957.2007.seas.txt", header = T) %>%
   rownames_to_column("year") %>%
   mutate(year = as.numeric(year)) %>%
   mutate(annual_mean = as.numeric(ANN)) %>%
-  select(year, annual_mean)
+  dplyr::select(year, annual_mean)
 
 # Simple LM
 summary(lm(sam$annual_mean ~  sam$year))
@@ -67,9 +67,9 @@ ggplot(tenure, aes(x = residual)) + geom_histogram()
 
 # merge with sam
 tenure <- left_join(tenure, sam, by = c("PupBirthyear" = "year")) # birthyear
-summary(lmerTest::lmer(residual ~ days_before + detrended_annual_mean + (1|SamplingYear), data = tenure)) # sig positive! more days, higher residual (higher age)
+summary(lmerTest::lmer(residual ~ days_before + detrended_annual_mean + Age + (1|SamplingYear), data = tenure)) # pos tendency! more days, higher residual (higher age)
 
-summary(lmerTest::lmer(residual ~ years_before + detrended_annual_mean + (1|SamplingYear), data = tenure)) # sig positive! more years, higher residual (higher age)
+summary(lmerTest::lmer(residual ~ years_before + detrended_annual_mean + Age + (1|SamplingYear), data = tenure)) # sig negative! more years, smaller residual (higher age)
 
 ggplot(tenure, aes(x = residual, y = days_before)) + geom_smooth(method='lm') + geom_point()
 ggplot(tenure, aes(x = residual, y = years_before)) + geom_smooth(method='lm') + geom_point()
@@ -116,8 +116,8 @@ pups_per_mom <- left_join(pups_per_mom, sam, by = c("birthyear" = "year")) # bir
 # model
 ggplot(pups_per_mom, aes(x = residual)) + geom_histogram()
 
-summary(lm(residual ~ pups_before, data = pups_per_mom)) # sig positive! more pups, higher residual (higher age)
-summary(lmerTest::lmer(residual ~ pups_before + detrended_annual_mean + (1|birthyear), data = pups_per_mom))
+summary(lm(residual ~ pups_before + Age, data = pups_per_mom)) # sig positive! more pups, higher residual (higher age)
+summary(lmerTest::lmer(residual ~ pups_before + detrended_annual_mean + Age + (1|birthyear), data = pups_per_mom))
 # control for SAM of birth year but could be sex-specific, given year then SAM also affects that reproduce
 # average SAM across last years
 

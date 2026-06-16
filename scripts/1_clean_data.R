@@ -24,6 +24,10 @@ meta <- meta %>% left_join(meta_lab, by = "SID", suffix = c("", ".correct")) %>%
            "Plate Name", "Project", "Well Address",
            "Row", "Col", "Sample_Well", "Concentration" , "Concentration (ng/ul)")) # remove some unnecessary (NA) and redundant columns, organise to compare
 
+meta$SID[which(meta$SID == "AGP07052")] <- "AGP02077" # same ID
+meta$Age[which(meta$SID == "AGM07013")] <- 7 # incorrect age, not 12 but 7
+meta$SID[which(meta$SID == "AGM07013")] <- "AGM07103" # same ID
+
 rm(meta_lab)
 
 # add info about repeated samples
@@ -34,26 +38,23 @@ rm(meta_lab)
 # Individual 4: AGM06119 (10 yo), AGM12062 (16 yo), AGP96041 (0 yo)
 # Individual 5: AGM03104 (9 yo), AGM08050 (14 yo)
 
-unique_id <- data.frame(SID = meta$SID)
-repeat_id <- data.frame(SID = c("AGM09002", "AGM13012", "AGP98003",
-                      "AGM16006", "AGM20015", "AGP07053",
-                      "AGM16055", "AGM20020", "AGP07471",
-                      "AGM06119", "AGM12062", "AGP96041",
-                      "AGM03104", "AGM08050"),
-               ID = c("ID1", "ID1", "ID1",
-                             "ID2", "ID2", "ID2",
-                             "ID3", "ID3", "ID3",
-                             "ID4", "ID4", "ID4",
-                             "ID5", "ID5")) # those with repeated IDs, resampled across life
+#collect IDs
+fitness_male <- readxl::read_excel("data/days_ashore_epi_males[91].xlsx")
+ids_male <- fitness_male[,c("SampleID", "uniqueID")]
 
-`%!in%` = Negate(`%in%`)
+fitness_male2 <- readxl::read_excel("data/fitness_data_epi_males[87].xlsx")
+ids_male2 <- fitness_male2[,c("SampleID", "uniqueID")]
 
-unique_id <- subset(unique_id, SID %!in% repeat_id$SID)
-unique_id$ID <- paste0("ID", 6:(nrow(unique_id)+5))
+fitness_female <- readxl::read_excel("data/Wrangled_metadata_2025.xlsx")
+ids_female <- unique(fitness_female[,c("MOTHER", "uniqueID_MOTHER")])
+names(ids_female) <- c("SampleID", "uniqueID")
 
-ids <- rbind(repeat_id, unique_id) 
+ids_pup <- unique(fitness_female[,c("PupTissueID", "uniqueID_pup")])
+names(ids_pup) <- c("SampleID", "uniqueID")
 
-meta <- left_join(meta, ids, by = "SID") %>% relocate("ID", .after = "SID")
+ids <- rbind(ids_male, ids_male2, ids_female, ids_pup)
+
+meta <- left_join(meta, ids, by = c("SID" = "SampleID"))
 
 #### save updated and corrected metadata file ####
 
@@ -103,33 +104,33 @@ pvals <- as.data.frame(pvals)
 save(pvals, file = "data/preprocessed/pvals_raw.RData")
 
 ### 4: remove recaptures ####
-
-# first explore distribution of ages
-
-ggplot(meta, aes(x = Age)) + geom_histogram() #majority are 0, second peak around 9 y/o
-
-# for the 5 repeated individuals, keep the oldest one
-betas <- as.data.frame(betas)
-
-exclude_ids <- meta[,c("SID", "ID", "Age")] %>% group_by(ID) %>% slice_max(order_by = Age, n = 1) %>% ungroup() #include the oldest samples
-
-drop_ids <- meta$SID[meta$SID %!in% exclude_ids$SID] #"AGM16055" "AGM16006" "AGP07053" "AGM06119" "AGP96041" "AGM09002" "AGP07471" "AGP98003" "AGM03104"
-
-betas <- betas %>%
-  select(-all_of(drop_ids))
-
-pvals <- pvals %>%
-  select(-all_of(drop_ids))
-
-cat("Beta Matrix dimensions:", nrow(betas), "Probes x", ncol(betas), "Samples\n")  # Beta Matrix dimensions: 38607 Probes x 135 Samples
-cat("P-value Matrix dimensions:", nrow(pvals), "Probes x", ncol(pvals), "Samples\n")  # Beta Matrix dimensions: 38607 Probes x 135 Samples
-
-# save
-save(betas, file = "data/preprocessed/betas_norepeat.RData")
-save(pvals, file = "data/preprocessed/pvals_norepeat.RData")
-
-load(file = "data/preprocessed/betas_norepeat.RData")
-load(file = "data/preprocessed/pvals_norepeat.RData")
+# 
+# # first explore distribution of ages
+# 
+# ggplot(meta, aes(x = Age)) + geom_histogram() #majority are 0, second peak around 9 y/o
+# 
+# # for the 5 repeated individuals, keep the oldest one
+# betas <- as.data.frame(betas)
+# 
+# exclude_ids <- meta[,c("SID", "ID", "Age")] %>% group_by(ID) %>% slice_max(order_by = Age, n = 1) %>% ungroup() #include the oldest samples
+# 
+# drop_ids <- meta$SID[meta$SID %!in% exclude_ids$SID] #"AGM16055" "AGM16006" "AGP07053" "AGM06119" "AGP96041" "AGM09002" "AGP07471" "AGP98003" "AGM03104"
+# 
+# betas <- betas %>%
+#   select(-all_of(drop_ids))
+# 
+# pvals <- pvals %>%
+#   select(-all_of(drop_ids))
+# 
+# cat("Beta Matrix dimensions:", nrow(betas), "Probes x", ncol(betas), "Samples\n")  # Beta Matrix dimensions: 38607 Probes x 135 Samples
+# cat("P-value Matrix dimensions:", nrow(pvals), "Probes x", ncol(pvals), "Samples\n")  # Beta Matrix dimensions: 38607 Probes x 135 Samples
+# 
+# # save
+# save(betas, file = "data/preprocessed/betas_norepeat.RData")
+# save(pvals, file = "data/preprocessed/pvals_norepeat.RData")
+# 
+# load(file = "data/preprocessed/betas_norepeat.RData")
+# load(file = "data/preprocessed/pvals_norepeat.RData")
 
 ### 5: remove probes ####
 
@@ -147,6 +148,7 @@ load(file = "data/preprocessed/pvals_norepeat.RData")
 
 manifest <- read.csv(file="data/chip/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv") #downloaded from https://github.com/shorvath/MammalianMethylationConsortium/tree/main/Manifests%20and%20R%20packages/mammal40%20manifests
 
+betas <- as.data.frame(betas)
 betas <- tibble::rownames_to_column(betas, var = "Probe_ID")
 pvals <- tibble::rownames_to_column(pvals, var = "Probe_ID")
 
@@ -187,7 +189,7 @@ betas_mani <- betas_mani %>% mutate(perc_failed = rowSums(is.na(across(c(2:ncol(
 
 betas_probefilter <- subset(betas_mani, perc_failed < 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k
 
-nrow(betas_probefilter) #23,547
+nrow(betas_probefilter) #23,326
 
 #### exclude samples that have >30% failed probes ####
 betas_probefilter_t <- t(betas_probefilter[,-ncol(betas_probefilter)]) #transpose
@@ -202,20 +204,17 @@ betas_probefilter_t <- betas_probefilter_t %>% mutate(perc_failed = rowSums(is.n
 betas_samplefilter <- subset(betas_probefilter_t, perc_failed <= 30) # only keep samples with < 30% failed probes
 excluded_samples <- rownames(subset(betas_probefilter_t, perc_failed > 30)) # only keep samples with < 30% failed probes
 #"AGM19045" "AGF94081" "AGP02098" "AGF94042"
-# "AGM19045" "AGM20042" "AGF94081" "AGP02098" "AGF95006" "AGF94131" "AGF94042" "AGM20015" "AGF94008" if set to 10!
 
 betas_filtered <- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
 betas_filtered <- tibble::rownames_to_column(as.data.frame(betas_filtered), var = "Probe_ID")
 
-nrow(betas_filtered) #23,547 probes
-ncol(betas_filtered)-1 # 131 samples, minus probe_id / 126 with threshold of 10
+nrow(betas_filtered) #23326 probes
+ncol(betas_filtered)-1 # 140 samples, minus probe_id / 126 with threshold of 10
 
 #### save ####
 save(betas_filtered, file = "data/preprocessed/betas_filtered.RData")
 
 load(file = "data/preprocessed/betas_filtered.RData")
-
-
 
 ### align to reference genome
 

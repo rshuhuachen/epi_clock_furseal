@@ -5,6 +5,10 @@ source("scripts/theme_ggplot.R")
 # load data
 load(file = "output/preprocess/lmer_out.RData")
 
+load(file = "data/metadata_corrected.RData") # metadata
+load(file = "data/preprocessed/betas_filtered.RData") #raw data
+subset(meta, SID %in% names(betas_filtered)) -> main
+
 #### fig 1 investigate ####
 
 ##### fig 1a volcano age ####
@@ -20,9 +24,6 @@ ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) +
 volcano_age
 
 ##### fig 1b example age #####
-load(file = "data/metadata_corrected.RData") # metadata
-load(file = "data/preprocessed/betas_filtered.RData") #raw data
-subset(meta, SID %in% names(betas_filtered)) -> main
 
 # wide to long
 betas_long <- betas_filtered %>%
@@ -162,16 +163,25 @@ plot_clock
 
 ##### fig 2b core clock bootstrap ####
 load(file = "output/bootstrap_allsamples.RData")
+load(file = "output/final_model.RData")
+load(file = "output/clock/clock_coef_all.RData")
 
-ggplot(boot_all, aes(x = stability)) +
-  geom_histogram(binwidth = 0.05, fill = "steelblue", color = "white") +
+final_coef <- as.matrix(coef(final_model))[-1, , drop = FALSE]
+
+coef_df <- data.frame(
+  CpG = rownames(final_coef),
+  coefficient = final_coef[, 1]
+)
+
+plot_df <- left_join(boot_all, coef_df, by = "CpG")
+
+ggplot(subset(plot_df, abs(coefficient) > 0), 
+       aes(x = stability, y = abs(coefficient))) +
+  geom_point(alpha = 0.6, size = 2) +
+  geom_vline(linetype = "dotted", col = "darkred", xintercept = 0.7)+
   labs(
-    x = "Bootstrap stability (proportion of models selected)",
-    y = "Number of CpGs",
-    title = "CpG selection stability across bootstrap models"
-  ) +
-  theme_minimal() -> plot_boot
-
+    x = "Bootstrap stability",
+    y = "Absolute coefficient") 
 
 ##### fig 2c epi clock residuals males #####
 load(file = "output/output_loocv_glmnet_males.RData")

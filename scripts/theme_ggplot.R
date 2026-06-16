@@ -16,7 +16,7 @@ theme_set(theme_classic() + theme(title = element_text(size=18),
                                   panel.background = element_rect(fill = "white", colour = NA),
                                   plot.background = element_rect(fill = "white", colour = NA),))
 
-#pacman::p_load(viridis, prismatic, ggsci)
+pacman::p_load(viridis, prismatic, ggsci)
 clrs <- viridis::inferno(n = 16) %>% color()
 clrs2 <- viridis::turbo(n = 16) %>% color()
 palette <- colorBlindness::paletteMartin
