@@ -60,7 +60,7 @@ meta <- left_join(meta, ids, by = c("SID" = "SampleID"))
 
 save(meta, file = "data/metadata_corrected.RData") 
 
-qc <- sesameQCtoDF(openSesame(idat_dir, prep="", func=sesameQC_calcStats))
+qc <- sesameQCtoDF(openSesame(idat_dir, prep="", func=sesameQC_calcStats)) # do locally cause cebitec doesn't work
 qcs <- openSesame(idat_dir, prep="", func=sesameQC_calcStats, funs="detection")
 qcs_df <- do.call(rbind, lapply(qcs, as.data.frame))
 
@@ -189,7 +189,7 @@ betas_mani <- betas_mani %>% mutate(perc_failed = rowSums(is.na(across(c(2:ncol(
 
 betas_probefilter <- subset(betas_mani, perc_failed < 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k
 
-nrow(betas_probefilter) #23,326
+nrow(betas_probefilter) #23851
 
 #### exclude samples that have >30% failed probes ####
 betas_probefilter_t <- t(betas_probefilter[,-ncol(betas_probefilter)]) #transpose
@@ -208,7 +208,7 @@ excluded_samples <- rownames(subset(betas_probefilter_t, perc_failed > 30)) # on
 betas_filtered <- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
 betas_filtered <- tibble::rownames_to_column(as.data.frame(betas_filtered), var = "Probe_ID")
 
-nrow(betas_filtered) #23326 probes
+nrow(betas_filtered) #23851 probes
 ncol(betas_filtered)-1 # 140 samples, minus probe_id / 126 with threshold of 10
 
 #### save ####
