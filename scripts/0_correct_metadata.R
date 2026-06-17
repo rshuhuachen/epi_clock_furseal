@@ -1,0 +1,65 @@
+pacman::p_load(tidyverse)
+meta <- readRDS("data/NormalizedData/samples.RDS") #file from the epi foundation
+meta_lab <- readxl::read_excel("data/AFS_Epiclock_ET0594.xlsx") # our file
+
+# complete the metafile because some details were missing
+
+meta_lab <- meta_lab %>% dplyr::rename(SID = `Sample Name/ID`)
+meta <- meta %>% left_join(meta_lab, by = "SID", suffix = c("", ".correct")) %>%
+  mutate(Age = case_when(is.na(Age) | Age == "" ~ Age.correct,
+                         TRUE ~ Age),
+         Sex = case_when(is.na(Sex) | Sex == "" ~ Sex.correct,
+                         TRUE ~ Sex)) %>%
+  select(c("SID",  "ExtBasename", "Age", "Sex", "Sentrix_Position" , "Sentrix_ID" , "Basename",
+           "Plate Name", "Project", "Well Address",
+           "Row", "Col", "Sample_Well", "Concentration" , "Concentration (ng/ul)")) # remove some unnecessary (NA) and redundant columns, organise to compare
+
+meta$SID[which(meta$SID == "AGP07052")] <- "AGP02077" # same ID
+meta$Age[which(meta$SID == "AGM07013")] <- 7 # incorrect age, not 12 but 7
+meta$SID[which(meta$SID == "AGM07013")] <- "AGM07103" # same ID
+
+rm(meta_lab)
+
+# add info about repeated samples
+
+# Individual 1: AGM09002 (11 yo) , AGM13012 (15 yo), AGP98003 (0 yo)
+# Individual 2: AGM16006 (9 yo), AGM20015 (13 yo), AGP07053 (0 yo)
+# Individual 3: AGM16055 (9 yo), AGM20020 (13 yo), AGP07471 (0 yo)
+# Individual 4: AGM06119 (10 yo), AGM12062 (16 yo), AGP96041 (0 yo)
+# Individual 5: AGM03104 (9 yo), AGM08050 (14 yo)
+
+#collect IDs
+fitness_male <- readxl::read_excel("data/days_ashore_epi_males[91].xlsx")
+ids_male <- fitness_male[,c("SampleID", "uniqueID")]
+
+fitness_male2 <- readxl::read_excel("data/fitness_data_epi_males[87].xlsx")
+ids_male2 <- fitness_male2[,c("SampleID", "uniqueID")]
+
+fitness_female <- readxl::read_excel("data/Wrangled_metadata_2025.xlsx")
+ids_female <- unique(fitness_female[,c("MOTHER", "uniqueID_MOTHER")])
+names(ids_female) <- c("SampleID", "uniqueID")
+
+ids_pup <- unique(fitness_female[,c("PupTissueID", "uniqueID_pup")])
+names(ids_pup) <- c("SampleID", "uniqueID")
+
+ids <- unique(rbind(ids_male, ids_male2, ids_female, ids_pup))
+
+# there are duplicates: this is because the unique_id got mulitple versions. manually correct
+
+ids_dup <- ids %>%
+  group_by(across(SampleID)) %>%
+  filter(n() > 1) %>%
+  ungroup()
+
+# dups because there are V8 and V9 versions of unique ID. select those that have V9
+wrong_version <- ids_dup %>%
+  filter(grepl("V9", uniqueID))
+
+`%!in%` = Negate(`%in%`)
+ids <- subset(ids, uniqueID %!in% wrong_version$uniqueID)
+
+meta <- left_join(meta, ids, by = c("SID" = "SampleID"))
+
+#### save updated and corrected metadata file ####
+
+save(meta, file = "data/metadata_corrected.RData")
