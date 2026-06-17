@@ -52,7 +52,21 @@ names(ids_female) <- c("SampleID", "uniqueID")
 ids_pup <- unique(fitness_female[,c("PupTissueID", "uniqueID_pup")])
 names(ids_pup) <- c("SampleID", "uniqueID")
 
-ids <- rbind(ids_male, ids_male2, ids_female, ids_pup)
+ids <- unique(rbind(ids_male, ids_male2, ids_female, ids_pup))
+
+# there are duplicates: this is because the unique_id got mulitple versions. manually correct
+
+ids_dup <- ids %>%
+  group_by(across(SampleID)) %>%
+  filter(n() > 1) %>%
+  ungroup()
+
+# dups because there are V8 and V9 versions of unique ID. select those that have V9
+wrong_version <- ids_dup %>%
+  filter(grepl("V9", uniqueID))
+
+`%!in%` = Negate(`%in%`)
+ids <- subset(ids, uniqueID %!in% wrong_version$uniqueID)
 
 meta <- left_join(meta, ids, by = c("SID" = "SampleID"))
 
