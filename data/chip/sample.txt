@@ -1,0 +1,2 @@
+FileName	SampleName
+data/chip/probeseqs.fa	probes
