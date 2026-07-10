@@ -1,139 +1,129 @@
-loiocv_glmnet_clock_parallel <- function(
+loiocv_glmnet_clock <- function(
     x,
     y,
-    unique_ID,
-    alpha_set = seq(0.1, 1, by = 0.1),
+    metadata,
+    alpha_set = seq(0, 1, by = 0.1),
     nfolds_inner = 10,
     standardize = TRUE,
     type.measure = "mse",
-    n_cores = parallel::detectCores() - 1,
-    verbose = TRUE
-) {
-  
+    verbose = TRUE) 
+  {
   stopifnot(
     is.matrix(x),
-    length(y) == nrow(x),
-    length(unique_ID) == nrow(x)
+    length(y) == nrow(x)
   )
   
   library(glmnet)
-  library(foreach)
-  library(doParallel)
+  library(dplyr)
   
-  ids <- unique(unique_ID)
-  n_ids <- length(ids)
+  # --- MATCH IDS ---
+  meta <- metadata
   
-  # --- SET UP PARALLEL BACKEND ---
-  cl <- parallel::makeCluster(n_cores)
-  doParallel::registerDoParallel(cl)
+  ids <- meta$uniqueID[match(rownames(x), meta$SID)]
   
-  if (verbose) {
-    message("Running LOIOCV with ", n_cores, " cores...")
+  if (any(is.na(ids))) {
+    stop("Some rownames(x) not found in metadata$SID")
   }
   
-  results <- foreach(i = seq_along(ids), 
-                     .packages = "glmnet",
-                     .combine = rbind) %dopar% {
-                       
-                       current_id <- ids[i]
-                       
-                       # --- SPLIT ---
-                       test_idx  <- which(unique_ID == current_id)
-                       train_idx <- which(unique_ID != current_id)
-                       
-                       x_train <- x[train_idx, , drop = FALSE]
-                       y_train <- y[train_idx]
-                       x_test  <- x[test_idx,  , drop = FALSE]
-                       
-                       # --- IMPUTATION ---
-                       train_means <- colMeans(x_train, na.rm = TRUE)
-                       
-                       for (j in seq_len(ncol(x_train))) {
-                         x_train[is.na(x_train[, j]), j] <- train_means[j]
-                         x_test[is.na(x_test[, j]), j]   <- train_means[j]
-                       }
-                       
-                       # --- INNER CV (GROUPED BY INDIVIDUAL) ---
-                       set.seed(123)
-                       
-                       train_ids <- unique_ID[train_idx]
-                       unique_train_ids <- unique(train_ids)
-                       
-                       fold_assign_ids <- sample(
-                         seq_len(nfolds_inner),
-                         size = length(unique_train_ids),
-                         replace = TRUE
-                       )
-                       
-                       foldid_inner <- fold_assign_ids[match(train_ids, unique_train_ids)]
-                       
-                       # --- TUNE ---
-                       alpha_errors  <- numeric(length(alpha_set))
-                       alpha_lambdas <- numeric(length(alpha_set))
-                       
-                       for (j in seq_along(alpha_set)) {
-                         
-                         cvfit <- cv.glmnet(
-                           x_train,
-                           y_train,
-                           alpha = alpha_set[j],
-                           foldid = foldid_inner,
-                           standardize = standardize,
-                           type.measure = type.measure
-                         )
-                         
-                         alpha_errors[j]  <- min(cvfit$cvm)
-                         alpha_lambdas[j] <- cvfit$lambda.min
-                       }
-                       
-                       best_idx <- which.min(alpha_errors)
-                       best_alpha  <- alpha_set[best_idx]
-                       best_lambda <- alpha_lambdas[best_idx]
-                       
-                       # --- FINAL MODEL ---
-                       final_model <- glmnet(
-                         x_train,
-                         y_train,
-                         alpha = best_alpha,
-                         lambda = best_lambda,
-                         standardize = standardize
-                       )
-                       
-                       preds <- as.numeric(predict(final_model, newx = x_test))
-                       
-                       # return per-individual results
-                       cbind(
-                         test_idx = test_idx,
-                         pred = preds,
-                         best_alpha = best_alpha,
-                         best_lambda = best_lambda
-                       )
-                     }
+  unique_ids <- unique(ids)
+  n_ids <- length(unique_ids)
+  n <- nrow(x)
   
-  # --- STOP CLUSTER ---
-  parallel::stopCluster(cl)
+  preds <- numeric(n)
+  best_alpha_list <- numeric(n)
+  best_lambda_list <- numeric(n)
   
-  # --- RECONSTRUCT FULL PRED VECTOR ---
-  predictions <- numeric(nrow(x))
-  predictions[results[, "test_idx"]] <- results[, "pred"]
+  for (i in seq_len(n_ids)) {
+    
+    if (verbose && i %% 10 == 0) {
+      message("LOIOCV iteration ", i, " / ", n_ids)
+    }
+    
+    current_id <- unique_ids[i]
+    
+    # 1. SPLIT DATA (LOIOCV by individual) 
+    test_idx  <- which(ids == current_id)
+    train_idx <- which(ids != current_id)
+    
+    x_train <- x[train_idx, , drop = FALSE]
+    y_train <- y[train_idx]
+    x_test  <- x[test_idx,  , drop = FALSE]
+    
+    # 2. IMPUTE USING TRAINING MEANS ONLY 
+    train_means <- colMeans(x_train, na.rm = TRUE)
+    
+    for (j in seq_len(ncol(x_train))) {
+      x_train[is.na(x_train[, j]), j] <- train_means[j]
+      x_test[is.na(x_test[, j]), j]   <- train_means[j]
+    }
+    
+    # 3. FIX INNER FOLDS
+    set.seed(123)
+    foldid_inner <- sample(
+      seq_len(nfolds_inner),
+      size = length(y_train),
+      replace = TRUE
+    )
+    
+    # 4. TUNE ALPHA + LAMBDA
+    alpha_errors  <- numeric(length(alpha_set))
+    alpha_lambdas <- numeric(length(alpha_set))
+    
+    for (j in seq_along(alpha_set)) {
+      
+      cvfit <- cv.glmnet(
+        x_train,
+        y_train,
+        alpha = alpha_set[j],
+        foldid = foldid_inner,
+        standardize = standardize,
+        type.measure = type.measure
+      )
+      
+      alpha_errors[j]  <- min(cvfit$cvm)
+      alpha_lambdas[j] <- cvfit$lambda.min
+    }
+    
+    best_idx <- which.min(alpha_errors)
+    best_alpha  <- alpha_set[best_idx]
+    best_lambda <- alpha_lambdas[best_idx]
+    
+    # 5. REFIT FINAL MODEL 
+    final_model <- glmnet(
+      x_train,
+      y_train,
+      alpha = best_alpha,
+      lambda = best_lambda,
+      standardize = standardize
+    )
+    
+    #  6. PREDICT ALL HELD-OUT SAMPLES 
+    preds[test_idx] <- as.numeric(predict(final_model, newx = x_test))
+    
+    best_alpha_list[test_idx]  <- best_alpha
+    best_lambda_list[test_idx] <- best_lambda
+  }
   
-  # --- METRICS ---
-  mae <- mean(abs(predictions - y))
-  rmse <- sqrt(mean((predictions - y)^2))
-  cor_val <- cor(predictions, y)
+  #  7. PERFORMANCE METRICS 
+  mae <- mean(abs(preds - y))
+  rmse <- sqrt(mean((preds - y)^2))
+  cor_val <- cor(preds, y)
   r2 <- cor_val^2
   
   list(
-    predictions = predictions,
+    predictions = preds,
+    sample_id = rownames(x),
     observed = y,
     mae = mae,
     rmse = rmse,
     cor = cor_val,
     r2 = r2,
-    details = results
+    best_alpha_per_sample = best_alpha_list,
+    best_lambda_per_sample = best_lambda_list,
+    alpha_set = alpha_set,
+    nfolds_inner = nfolds_inner
   )
 }
-
 
 loocv_glmnet_clock <- function(
     x,
@@ -152,6 +142,18 @@ loocv_glmnet_clock <- function(
   
   library(glmnet)
   
+  # only select oldest samples of single individual
+  load("data/metadata_corrected.RData")
+  meta_oldest <- meta %>%
+    group_by(uniqueID) %>%
+    slice_max(order_by = Age, n = 1, with_ties = FALSE) %>%
+    ungroup()
+  
+  select <- rownames(x) %in% meta_oldest$SID
+  
+  x <- x[select,]
+  y <- y[select]
+  
   n <- nrow(x)
   
   preds <- numeric(n)
@@ -164,7 +166,7 @@ loocv_glmnet_clock <- function(
       message("LOOCV iteration ", i, " / ", n)
     }
     
-    # --- 1. SPLIT DATA (LOOCV) ---
+    # 1. SPLIT DATA (LOOCV)
     test_idx  <- i
     train_idx <- setdiff(seq_len(n), i)
     
@@ -172,7 +174,7 @@ loocv_glmnet_clock <- function(
     y_train <- y[train_idx]
     x_test  <- x[test_idx,  , drop = FALSE]
     
-    # --- 2. IMPUTE USING TRAINING MEANS ONLY ---
+    #  2. IMPUTE USING TRAINING MEANS ONLY
     train_means <- colMeans(x_train, na.rm = TRUE)
     
     for (j in seq_len(ncol(x_train))) {
@@ -182,15 +184,15 @@ loocv_glmnet_clock <- function(
       }
     }
     
-    # --- 3. FIX INNER FOLDS (CRUCIAL PART) ---
-    set.seed(123)  # optional, for reproducibility
+    # 3. FIX INNER FOLDS 
+    set.seed(123)  
     foldid_inner <- sample(
       seq_len(nfolds_inner),
       size = length(y_train),
       replace = TRUE
     )
     
-    # --- 4. TUNE ALPHA + LAMBDA USING IDENTICAL FOLDS ---
+    #4. TUNE ALPHA + LAMBDA USING IDENTICAL FOLDS
     alpha_errors  <- numeric(length(alpha_set))
     alpha_lambdas <- numeric(length(alpha_set))
     
@@ -216,7 +218,7 @@ loocv_glmnet_clock <- function(
     best_alpha_list[i]  <- best_alpha
     best_lambda_list[i] <- best_lambda
     
-    # --- 5. REFIT FINAL MODEL ---
+    #  5. REFIT FINAL MODEL 
     final_model <- glmnet(
       x_train,
       y_train,
@@ -225,11 +227,11 @@ loocv_glmnet_clock <- function(
       standardize = standardize
     )
     
-    # --- 6. PREDICT HELD-OUT SAMPLE ---
+    #  6. PREDICT HELD-OUT SAMPLE 
     preds[i] <- as.numeric(predict(final_model, newx = x_test))
   }
   
-  # --- 7. PERFORMANCE METRICS ---
+  #  7. PERFORMANCE METRICS 
   mae <- mean(abs(preds - y))
   rmse <- sqrt(mean((preds - y)^2))
   cor_val <- cor(preds, y)
@@ -237,6 +239,7 @@ loocv_glmnet_clock <- function(
   
   list(
     predictions = preds,
+    sample_id = rownames(x),
     observed = y,
     mae = mae,
     rmse = rmse,

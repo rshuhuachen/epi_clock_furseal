@@ -8,7 +8,6 @@ source("scripts/theme_ggplot.R")
 # load filtered data
 
 load(file = "data/preprocessed/betas_filtered.RData")
-load(file = "output/preprocess/Probe_IDs_age_affected.RData")
 
 # metadata 
 load(file = "data/metadata_corrected.RData") 
@@ -49,42 +48,80 @@ x <- as.matrix(matrix)
 y <- as.numeric(samples$Age)
 
 ### use own function LOOCV + impute 
-source("scripts/functions/function_loocv_glmnet.R")
-out <- loocv_glmnet_clock(x = x, y = y)
-save(out, file = "output/output_loocv_glmnet_allsamples.RData")
+source("scripts/functions/function_loiocv_glmnet.R")
+out_loocv <- loocv_glmnet_clock(x = x, y = y)
+out_loiocv <- loiocv_glmnet_clock(x = x, y = y, meta = meta)
+save(out_loocv, file = "output/output_loocv_glmnet_allsamples.RData")
+save(out_loiocv, file = "output/output_loiocv_glmnet_allsamples.RData")
 
-samples <- cbind(samples, pred_age = out$predictions)
+df_pred_loocv <- data.frame(SID = out_loocv$sample_id, pred_loocv = out_loocv$predictions)
+df_pred_loiocv <- data.frame(SID = out_loiocv$sample_id, pred_loiocv = out_loiocv$predictions)
 
-ggplot(samples, aes(x = Age, y = pred_age)) + 
+samples <- left_join(samples, df_pred_loocv, by = "SID")
+samples <- left_join(samples, df_pred_loiocv, by = "SID")
+
+ggplot(samples, aes(x = Age, y = pred_loocv)) + 
   geom_point(shape = 21, size = 3, col = "black", position="jitter", aes(fill = Sex)) + 
   geom_smooth(method='lm', colour = clrs[10]) + 
   labs(x = "Chronological age", y = "Epigenetic age") +
-  scale_fill_manual(values = c(clrs[6], clrs[7])) -> plot_clock_all
+  scale_fill_manual(values = c(clrs[6], clrs[11])) -> plot_clock_all_loocv
 
-plot_clock_all
+plot_clock_all_loocv
 
-ggsave(plot_clock_all, file = "plots/plot_clock_out_allsamples.png", width=12, height=10)
+ggsave(plot_clock_all_loocv, file = "plots/plot_clock_out_allsamples_loocv.png", width=12, height=10)
 
-samples$diff <- samples$Age - samples$pred_age
+ggplot(samples, aes(x = Age, y = pred_loiocv)) + 
+  geom_point(shape = 21, size = 3, col = "black", position="jitter", aes(fill = Sex)) + 
+  geom_smooth(method='lm', colour = clrs[10]) + 
+  labs(x = "Chronological age", y = "Epigenetic age") +
+  scale_fill_manual(values = c(clrs[6], clrs[11])) -> plot_clock_all_loiocv
+
+plot_clock_all_loiocv
+
+ggsave(plot_clock_all_loiocv, file = "plots/plot_clock_out_allsamples_loiocv.png", width=12, height=10)
+
+
+## compare loocv + loiocv
+
+out_loocv$r2
+out_loocv$cor
+out_loocv$rmse
+out_loocv$mae
+
+out_loiocv$r2
+out_loiocv$cor
+out_loiocv$rmse
+out_loiocv$mae #loocv seemed to have performed better
+
+samples$diff_loocv <- samples$Age - samples$pred_loocv
+samples$diff_loiocv <- samples$Age - samples$pred_loiocv
 
 # residuals
 
-model <- lm(pred_age ~ Age, data = samples)
-samples$residual <- residuals(model)
+model_loocv <- lm(pred_loocv ~ Age, data = samples)
+df_pred_loocv$residual_loocv <- residuals(model_loocv)
 
-prediction <- samples[,c("SID", "Age", "pred_age", "diff", "residual")]
+samples <- left_join(samples, df_pred_loocv[,c("SID", "residual_loocv")], by = "SID")
+
+model_loiocv <- lm(pred_loiocv ~ Age, data = samples)
+df_pred_loiocv$residual_loiocv <- residuals(model_loiocv)
+
+samples <- left_join(samples, df_pred_loiocv[,c("SID", "residual_loiocv")], by = "SID")
+
+prediction <- samples[,c("SID", "Age", "pred_loocv", "diff_loocv", "residual_loocv", "pred_loiocv", "diff_loiocv", "residual_loiocv")]
 save(prediction, file = "output/predicted_ages.RData")
 
-summary(lm(abs(residual) ~ Sex, data = samples)) #ns
-summary(lm(abs(residual) ~ Sex + Age, data = samples)) #ns
-summary(lm(residual ~ Sex, data = samples)) #sig
-summary(lm(residual ~ Sex + Age, data = samples)) #sig sex
+summary(lm(residual_loocv ~ Sex, data = samples)) #tendency sex
+summary(lm(residual_loocv ~ Sex + Age, data = samples)) #tendency sex
 
-# final model
+summary(lm(residual_loiocv ~ Sex, data = samples)) #ns
+summary(lm(residual_loiocv ~ Sex + Age, data = samples)) #ns
+
+####  final model - loocv
 
 # choose best alpha and lambda
-final_alpha  <- median(out$best_alpha_per_sample)
-final_lambda <- median(out$best_lambda_per_sample)
+final_alpha_loocv  <- median(out_loocv$best_alpha_per_sample)
+final_lambda_loocv <- median(out_loocv$best_lambda_per_sample)
 
 # impute on all data
 x_final <- x
@@ -95,30 +132,62 @@ for (j in seq_len(ncol(x_final))) {
 }
 
 # build final model
-final_model <- glmnet(x = x_final,
+final_model_loocv <- glmnet(x = x_final,
                       y = y,
-                      alpha = final_alpha,
-                      lambda = final_lambda,
+                      alpha = final_alpha_loocv,
+                      lambda = final_lambda_loocv,
                       standardize = T)
 
-save(final_model, file = "output/final_model.RData")
+save(final_model_loocv, file = "output/final_model_loocv.RData")
 
 #extract coef
-coef_mat <- as.matrix(coef(final_model))
+coef_mat_loocv <- as.matrix(coef(final_model_loocv))
 
-coef_df <- data.frame(
-  CpG = rownames(coef_mat),
-  coefficient = coef_mat[, 1]
+coef_df_loocv <- data.frame(
+  CpG = rownames(coef_mat_loocv),
+  coefficient = coef_mat_loocv[, 1]
 )
 
-coef_df <- coef_df[coef_df$coefficient != 0, ]
-rownames(coef_df) <- NULL
-coef_df <- coef_df %>% mutate(coef_bi = as.factor(case_when(
+coef_df_loocv <- coef_df_loocv[coef_df_loocv$coefficient != 0, ]
+rownames(coef_df_loocv) <- NULL
+coef_df_loocv <- coef_df_loocv %>% mutate(coef_bi = as.factor(case_when(
   coefficient > 0 ~ "positive",
   coefficient < 0 ~ "negative"
-)))
+))) # 100 cpgs
 
-save(coef_df, file = "output/clock/clock_coef_all.RData")
+save(coef_df_loocv, file = "output/clock/clock_coef_all_loocv.RData")
+
+##### final model - loiocv
+
+# choose best alpha and lambda
+final_alpha_loiocv  <- median(out_loiocv$best_alpha_per_sample)
+final_lambda_loiocv <- median(out_loiocv$best_lambda_per_sample)
+
+# build final model
+final_model_loiocv <- glmnet(x = x_final,
+                            y = y,
+                            alpha = final_alpha_loiocv,
+                            lambda = final_lambda_loiocv,
+                            standardize = T)
+
+save(final_model_loiocv, file = "output/final_model_loiocv.RData")
+
+#extract coef
+coef_mat_loiocv <- as.matrix(coef(final_model_loiocv))
+
+coef_df_loiocv <- data.frame(
+  CpG = rownames(coef_mat_loiocv),
+  coefficient = coef_mat_loiocv[, 1]
+)
+
+coef_df_loiocv <- coef_df_loiocv[coef_df_loiocv$coefficient != 0, ]
+rownames(coef_df_loiocv) <- NULL
+coef_df_loiocv <- coef_df_loiocv %>% mutate(coef_bi = as.factor(case_when(
+  coefficient > 0 ~ "positive",
+  coefficient < 0 ~ "negative"
+))) # 207 cpgs
+
+save(coef_df_loiocv, file = "output/clock/clock_coef_all_loiocv.RData")
 
 #### per sex ####
 
@@ -144,7 +213,7 @@ y_female <- as.numeric(samples_female$Age)
 adults <- meta$SID[which(meta$Age>0)]
 
 matrix_adults <-matrix %>%
-  filter(rownames(matrix) %in% adults) #n = 113
+  filter(rownames(matrix) %in% adults) #n = 118
 
 samples_adults <- meta[match(rownames(matrix_adults), meta$SID), ]
 
@@ -156,7 +225,9 @@ y_adults <- as.numeric(samples_adults$Age)
 out_male <- loocv_glmnet_clock(x = x_male, y = y_male)
 save(out_male, file = "output/output_loocv_glmnet_males.RData")
 
-samples_male <- cbind(samples_male, pred_age = out_male$predictions)
+df_out_male <- data.frame(SID = out_male$sample_id, pred_age = out_male$predictions)
+
+samples_male <- left_join(samples_male, df_out_male, by = "SID")
 
 ggplot(samples_male, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, fill = clrs[7],col = "black") + 
   geom_smooth(method='lm', colour = clrs[10]) + 
@@ -207,7 +278,6 @@ summary(coef_df_male$coef_bi)
 out_female <- loocv_glmnet_clock(x = x_female, y = y_female)
 save(out_female, file = "output/output_loocv_glmnet_females.RData")
 
-# MAE = 1.99, RMSE = 2.95, cor = 0.76, R2 = 0.58
 samples_female <- cbind(samples_female, pred_age = out_female$predictions)
 
 ggplot(samples_female, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, fill = clrs[6], col = "black") + 
@@ -277,7 +347,7 @@ ggsave(plot_clock_adult, file = "plots/plot_clock_out_adults.png", width=12, hei
 source("scripts/functions/function_bootstrap.R")
 
 #### all samples
-boot_all <- bootstrap_cpg_stability(x = x, y = y, alpha = final_alpha, lambda = final_lambda, n_boot = 500, seed = 123)
+boot_all <- bootstrap_cpg_stability(x = x, y = y, alpha = final_alpha_loocv, lambda = final_lambda_loocv, n_boot = 500, seed = 123)
 
 ggplot(boot_all, aes(x = stability)) +
   geom_histogram(binwidth = 0.05, fill = "steelblue", color = "white") +
@@ -290,7 +360,7 @@ ggplot(boot_all, aes(x = stability)) +
 
 save(boot_all, file = "output/bootstrap_allsamples.RData")
 
-final_coef <- as.matrix(coef(final_model))[-1, , drop = FALSE]
+final_coef <- as.matrix(coef(final_model_loocv))[-1, , drop = FALSE]
 
 coef_df <- data.frame(
   CpG = rownames(final_coef),
@@ -307,6 +377,121 @@ ggplot(subset(plot_df, abs(coefficient) > 0),
     y = "Absolute coefficient size",
     title = "Stability vs effect size of CpGs"
   ) 
+
+## only males
+
+boot_males <- bootstrap_cpg_stability(x = x, y = y, alpha = final_alpha_male, lambda = final_lambda_male , n_boot = 500, seed = 123)
+
+ggplot(boot_males, aes(x = stability)) +
+  geom_histogram(binwidth = 0.05, fill = "steelblue", color = "white") +
+  labs(
+    x = "Bootstrap stability (proportion of models selected)",
+    y = "Number of CpGs",
+    title = "CpG selection stability across bootstrap models"
+  ) +
+  theme_minimal()
+
+save(boot_males, file = "output/bootstrap_males.RData")
+
+final_coef_males <- as.matrix(coef(final_model_male))[-1, , drop = FALSE]
+
+coef_df_males <- data.frame(
+  CpG = rownames(final_coef_males),
+  coefficient = final_coef_males[, 1]
+)
+
+plot_df_males <- left_join(boot_males, coef_df, by = "CpG")
+
+ggplot(subset(plot_df_males, abs(coefficient) > 0), 
+       aes(x = stability, y = abs(coefficient))) +
+  geom_point(alpha = 0.6, size = 2) +
+  labs(
+    x = "Bootstrap stability",
+    y = "Absolute coefficient size",
+    title = "Stability vs effect size of CpGs"
+  ) 
+
+
+# plot repeated IDs
+males_core_cpgs <- subset(plot_df_males, stability >= 0.7 & !is.na(coefficient))
+
+data_males_core_cpgs <- matrix[,males_core_cpgs$CpG]
+data_males_core_cpgs <- rownames_to_column(data_males_core_cpgs, var = "SID")
+data_males_core_cpgs <- left_join(data_males_core_cpgs, meta[,c("SID", "uniqueID", "Age", "Sex")])
+
+data_males_core_cpgs_rep <- data_males_core_cpgs %>%
+  group_by(uniqueID) %>%
+  filter(n() > 1) %>%
+  ungroup()
+
+# wide to long
+changes <- data_males_core_cpgs_rep %>%
+  pivot_longer(
+    cols = starts_with("cg"),
+    names_to = "probe",
+    values_to = "methylation"
+  )
+
+# add coef info
+changes <- changes %>%
+  left_join(males_core_cpgs, by = c("probe" = "CpG")) %>%
+  mutate(
+    line_type = ifelse(coefficient >= 0, "positive", "negative")
+  )
+# get unique IDs
+ids <- unique(changes$uniqueID)
+
+# create empty list to store plots
+plots <- list()
+
+# loop over IDs to have a plot per ID
+for (id in ids) {
+  
+  p <- changes %>%
+    filter(uniqueID == id) %>%
+    ggplot(aes(x = Age, y = methylation, color = probe, group = probe)) +
+    geom_point(aes(size=abs(coefficient))) +
+    geom_line(aes(linetype = line_type)) +
+    scale_color_viridis_d(option="D")+
+    scale_linetype_manual(
+      values = c("positive" = "solid", "negative" = "dotted")) +
+    labs(
+      title = paste("Methylation vs Age for", id),
+      x = "Age",
+      y = "Methylation",
+      col = "Probe",
+      linetype = "CpG coefficient",
+      size = "Absolute CpG coefficient"
+    )
+  
+  # store plot in list with ID name
+  plots[[id]] <- p
+}
+
+# access plot for a specific ID
+plots[[1]]
+plots[[2]]
+plots[[3]]
+plots[[4]]
+plots[[5]]
+plots[[6]]
+plots[[7]]
+plots[[8]]
+plots[[9]]
+
+# plot most extreme CpGs
+left_join(data.frame(SID = rownames(matrix), cpg = matrix$cg14789659), meta[,c("SID", "uniqueID", "Age", "Sex")],by="SID") %>%
+  ggplot(aes(x = Age, y = cpg)) + geom_point() + labs(x = "Age", y = "CpG methylation")
+
+left_join(data.frame(SID = rownames(matrix), cpg = matrix$cg07254032), meta[,c("SID", "uniqueID", "Age", "Sex")],by="SID") %>%
+  ggplot(aes(x = Age, y = cpg)) + geom_point() + labs(x = "Age", y = "CpG methylation")
+
+left_join(data.frame(SID = rownames(matrix), cpg = matrix$cg25148589), meta[,c("SID", "uniqueID", "Age", "Sex")],by="SID") %>%
+  ggplot(aes(x = Age, y = cpg)) + geom_point() + labs(x = "Age", y = "CpG methylation")
+
+left_join(data.frame(SID = rownames(matrix), cpg = matrix$cg20026415), meta[,c("SID", "uniqueID", "Age", "Sex")],by="SID") %>%
+  ggplot(aes(x = Age, y = cpg)) + geom_point() + labs(x = "Age", y = "CpG methylation")
+
 
 ############### old ###############
 ## training:testing split

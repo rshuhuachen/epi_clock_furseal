@@ -1,6 +1,6 @@
-pacman::p_load(readxl, dplyr, data.table)
-fitness <- read_excel("data/fitness_data_epi_males[37].xlsx")
-effort <- read_excel("data/days_ashore_epi_males[39].xlsx")
+pacman::p_load(readxl, dplyr, data.table, tibble)
+fitness <- read_excel("data/fitness_data_epi_males[87].xlsx")
+effort <- read_excel("data/days_ashore_epi_males[91].xlsx")
 load(file = "output/predicted_ages.RData")
 #write.csv(prediction, file = "output/predicted_ages.csv", row.names = F, quote=F)
 

@@ -1,0 +1,88 @@
+Bowtie 2 seems to be working fine (tested command 'bowtie2 --version' [2.5.1])
+Output format is BAM (default)
+Alignments will be written out in BAM format. Samtools found here: '/prj/blackgrouse/bin/mambaforge/bin/samtools'
+Reference genome folder provided is data/refgenome/	(absolute path is '/vol/cluster-data/rchen/git/epi_clock_furseal/data/refgenome/)'
+FastA format specified
+
+Input files to be analysed (in current folder '/vol/cluster-data/rchen/git/epi_clock_furseal'):
+data/chip/probeseqs.fa
+Library is assumed to be strand-specific (directional), alignments to strands complementary to the original top or bottom strands will be ignored (i.e. not performed!)
+Output will be written into the directory: /vol/cluster-data/rchen/git/epi_clock_furseal/output/probe_alignment/bismark_output/
+Setting parallelization to single-threaded (default)
+
+Summary of all aligner options:	-f -N 1 --score-min L,0,-0.6 --ignore-quals
+Current working directory is: /vol/cluster-data/rchen/git/epi_clock_furseal
+
+Now reading in and storing sequence information of the genome specified in: /vol/cluster-data/rchen/git/epi_clock_furseal/data/refgenome/
+
+Single-core mode: setting pid to 1
+
+Single-end alignments will be performed
+=======================================
+
+Input file is in FastA format
+Writing a C -> T converted version of the input file probeseqs.fa to probeseqs.fa_C_to_T.fa
+
+Created C -> T converted versions of the FastA file probeseqs.fa (37554 sequences in total)
+
+Input file is probeseqs.fa_C_to_T.fa (FastA)
+Now running 2 instances of Bowtie 2 against the bisulfite genome of /vol/cluster-data/rchen/git/epi_clock_furseal/data/refgenome/ with the specified options: -f -N 1 --score-min L,0,-0.6 --ignore-quals
+
+Now starting the Bowtie 2 aligner for CTreadCTgenome (reading in sequences from probeseqs.fa_C_to_T.fa with options: -f -N 1 --score-min L,0,-0.6 --ignore-quals --norc)
+Found first alignment:	cg00000165	0	mscaf_a1_04_CT_converted	76235511	23	50M	*	0	0	AGGATTTGTTAGTATAGTGGTTTTTGATGGAATAGTTGAGGTATATATTG	IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII	AS:i:-12	XN:i:0	XM:i:2	XO:i:0	XG:i:0	NM:i:2	MD:Z:15T28G5	YT:Z:UU
+Now starting the Bowtie 2 aligner for CTreadGAgenome (reading in sequences from probeseqs.fa_C_to_T.fa with options: -f -N 1 --score-min L,0,-0.6 --ignore-quals --nofw)
+Found first alignment:	cg00000165	4	*	0	0	*	*	0	0	AGGATTTGTTAGTATAGTGGTTTTTGATGGAATAGTTGAGGTATATATTG	IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII	YT:Z:UU
+
+>>> Writing bisulfite mapping results to /vol/cluster-data/rchen/git/epi_clock_furseal/output/probe_alignment/bismark_output/probeseqs.fa_bismark_bt2.bam <<<
+
+
+Reading in the sequence file data/chip/probeseqs.fa
+37492 reads; of these:
+  37492 (100.00%) were unpaired; of these:
+    19640 (52.38%) aligned 0 times
+    17534 (46.77%) aligned exactly 1 time
+    318 (0.85%) aligned >1 times
+47.62% overall alignment rate
+37492 reads; of these:
+  37492 (100.00%) were unpaired; of these:
+    20038 (53.45%) aligned 0 times
+    17146 (45.73%) aligned exactly 1 time
+    308 (0.82%) aligned >1 times
+46.55% overall alignment rate
+
+Successfully deleted the temporary file probeseqs.fa_C_to_T.fa
+
+Final Alignment report
+======================
+Sequences analysed in total:	37554
+Number of alignments with a unique best hit from the different alignments:	34340
+Mapping efficiency:	91.4%
+
+Final Cytosine Methylation Report
+=================================
+Total number of C's analysed:	403972
+
+Total methylated C's in CpG context:	64384
+Total methylated C's in CHG context:	92018
+Total methylated C's in CHH context:	242119
+Total methylated C's in Unknown context:	106
+
+Total unmethylated C's in CpG context:	2080
+Total unmethylated C's in CHG context:	1062
+Total unmethylated C's in CHH context:	2309
+Total unmethylated C's in Unknown context:	14
+
+C methylated in CpG context:	96.9%
+C methylated in CHG context:	98.9%
+C methylated in CHH context:	99.1%
+C methylated in Unknown context (CN or CHN):	88.3%
+
+
+Bismark completed in 0d 0h 1m 55s
+
+====================
+Bismark run complete
+====================
+
+[E::hts_open_format] Failed to open file output/probe_alignment/bismark_output/probeseqs_bismark_bt2.bam
+samtools view: failed to open "output/probe_alignment/bismark_output/probeseqs_bismark_bt2.bam" for reading: No such file or directory

@@ -10,7 +10,6 @@ source("scripts/theme_ggplot.R")
 
 # metadata
 load(file = "data/metadata_corrected.RData") 
-meta <- unique(meta)
 
 # load filtered data
 load(file = "data/preprocessed/betas_filtered.RData")

@@ -44,7 +44,7 @@ names(ids_pup) <- c("SampleID", "uniqueID")
 
 ids <- unique(rbind(ids_male, ids_male2, ids_female, ids_pup))
 
-# there are duplicates: this is because the unique_id got mulitple versions. manually correct
+# there are duplicates: this is because the unique_id got multiple versions. manually correct
 
 ids_dup <- ids %>%
   group_by(across(SampleID)) %>%
@@ -56,7 +56,7 @@ wrong_version <- ids_dup %>%
   filter(grepl("V9", uniqueID))
 
 `%!in%` = Negate(`%in%`)
-ids <- subset(ids, uniqueID %!in% wrong_version$uniqueID)
+ids_sub <- subset(ids, SampleID %!in% wrong_version$SampleID)
 
 meta <- left_join(meta, ids, by = c("SID" = "SampleID"))
 
