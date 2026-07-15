@@ -168,6 +168,7 @@ per_probe_summary_design <- blast_design %>%
 cat("Probe mapping summary:\n")
 print(table(per_probe_summary_design$status))
 
+
 ## 5. THE FILTER: keep exactly one best hit per probe
 
 best_hits_design <- blast_design_filt %>%
@@ -390,7 +391,7 @@ p5 <- ggplot(best_hits, aes(x = evalue)) +
        x = "E-value (log10 scale)", y = "Number of probes")
 
 ## Save all plots
-ggsave("plots/probes/plot_hits_per_probe.png", p1, width = 6, height = 4, dpi = 300)
+ggsave("plots/probes/plot_hits_per_probe.png", p1, width = 12, height = 6, dpi = 300)
 ggsave("plots/probes/plot_bitscore_distribution.png", p2, width = 6, height = 4, dpi = 300)
 ggsave("plots/probes/plot_identity_vs_coverage.png", p3, width = 6, height = 4, dpi = 300)
 ggsave("plots/probes/plot_mapping_outcome.png", p4, width = 6, height = 4, dpi = 300)
