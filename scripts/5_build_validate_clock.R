@@ -49,7 +49,7 @@ y <- as.numeric(samples$Age)
 
 ### use own function LOOCV + impute 
 source("scripts/functions/function_loiocv_glmnet.R")
-out_loocv <- loocv_glmnet_clock(x = x, y = y)
+out_loocv <- loocv_glmnet_clock(x = x, y = y, meta = meta)
 out_loiocv <- loiocv_glmnet_clock(x = x, y = y, meta = meta)
 save(out_loocv, file = "output/output_loocv_glmnet_allsamples.RData")
 save(out_loiocv, file = "output/output_loiocv_glmnet_allsamples.RData")
@@ -99,7 +99,7 @@ samples$diff_loiocv <- samples$Age - samples$pred_loiocv
 # residuals
 
 model_loocv <- lm(pred_loocv ~ Age, data = samples)
-df_pred_loocv$residual_loocv <- residuals(model_loocv)
+df_pred_loocv$residual_loocv <- residuals(model_loocv)[match(df_pred_loocv$SID, samples$SID)]
 
 samples <- left_join(samples, df_pred_loocv[,c("SID", "residual_loocv")], by = "SID")
 
@@ -124,16 +124,28 @@ final_alpha_loocv  <- median(out_loocv$best_alpha_per_sample)
 final_lambda_loocv <- median(out_loocv$best_lambda_per_sample)
 
 # impute on all data
-x_final <- x
-col_means <- colMeans(x_final, na.rm = TRUE)
+# choose oldest ID from repeated ones like within the LOOCV function
+meta_oldest <- meta %>%
+  group_by(uniqueID) %>%
+  slice_max(order_by = Age, n = 1, with_ties = FALSE) %>%
+  ungroup()
 
-for (j in seq_len(ncol(x_final))) {
-  x_final[is.na(x_final[, j]), j] <- col_means[j]
+select <- rownames(x) %in% meta_oldest$SID
+
+x_loocv <- x[select, , drop = FALSE]
+y_loocv <- y[select]
+ids_loocv <- ids_full[select]
+
+x_final_loocv <- x_loocv
+col_means_loocv <- colMeans(x_final_loocv, na.rm = TRUE)
+
+for (j in seq_len(ncol(x_final_loocv))) {
+  x_final_loocv[is.na(x_final_loocv[, j]), j] <- col_means_loocv[j]
 }
 
 # build final model
-final_model_loocv <- glmnet(x = x_final,
-                      y = y,
+final_model_loocv <- glmnet(x = x_final_loocv,
+                      y = y_loocv,
                       alpha = final_alpha_loocv,
                       lambda = final_lambda_loocv,
                       standardize = T)
