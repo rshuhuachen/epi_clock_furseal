@@ -67,3 +67,6 @@ pca_plot_age # pc2 already seems to capture age variance
 
 cowplot::plot_grid(pca_plot_sex, pca_plot_age, ncol = 1, labels = c("A", "B"), label_size = 16) -> supp_1
 ggsave(supp_1, file = "plots/sup/sup_1_PCA.png", width=8, height=7)
+
+
+###
