@@ -558,15 +558,13 @@ chr ScDpJTZ_99;HRSCAF=125 (511711 bp)
 
 Processed 37554 sequences in total
 
-Sequences with no alignments under any condition:	2946
-Sequences did not map uniquely:	268
+Sequences with no alignments under any condition:	1924
+Sequences did not map uniquely:	336
 Sequences which were discarded because genomic sequence could not be extracted:	0
 
 Number of sequences with unique best (first) alignment came from the bowtie output:
-CT/CT:	17383	((converted) top strand)
-CT/GA:	16957	((converted) bottom strand)
-GA/CT:	0	(complementary to (converted) top strand)
-GA/GA:	0	(complementary to (converted) bottom strand)
-
-Number of alignments to (merely theoretical) complementary strands being rejected in total:	0
+CT/CT:	3214	((converted) top strand)
+CT/GA:	3106	((converted) bottom strand)
+GA/CT:	14343	(complementary to (converted) top strand)
+GA/GA:	14631	(complementary to (converted) bottom strand)
 

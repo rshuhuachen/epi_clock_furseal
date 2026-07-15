@@ -1,3 +1,5 @@
+# load packages and data
+
 pacman::p_load(tidyverse)
 meta <- readRDS("data/NormalizedData/samples.RDS") #file from the epi foundation
 meta_lab <- readxl::read_excel("data/AFS_Epiclock_ET0594.xlsx") # our file
@@ -20,7 +22,7 @@ meta$SID[which(meta$SID == "AGM07013")] <- "AGM07103" # same ID
 
 rm(meta_lab)
 
-# add info about repeated samples
+# some samples are repeated and come from the same individual:
 
 # Individual 1: AGM09002 (11 yo) , AGM13012 (15 yo), AGP98003 (0 yo)
 # Individual 2: AGM16006 (9 yo), AGM20015 (13 yo), AGP07053 (0 yo)
@@ -28,7 +30,9 @@ rm(meta_lab)
 # Individual 4: AGM06119 (10 yo), AGM12062 (16 yo), AGP96041 (0 yo)
 # Individual 5: AGM03104 (9 yo), AGM08050 (14 yo)
 
-#collect IDs
+# add this info by appending the unique ID for each unique Sample ID (SID)
+# this info is stored across a few different sheets that contain fitness data, load them as below
+
 fitness_male <- readxl::read_excel("data/days_ashore_epi_males[91].xlsx")
 ids_male <- fitness_male[,c("SampleID", "uniqueID")]
 
@@ -51,7 +55,7 @@ ids_dup <- ids %>%
   filter(n() > 1) %>%
   ungroup()
 
-# dups because there are V8 and V9 versions of unique ID. select those that have V9
+# dups because there are V8 and V9 versions of unique ID. select those that have V9 which is the latest version
 wrong_version <- ids_dup %>%
   filter(grepl("V9", uniqueID))
 

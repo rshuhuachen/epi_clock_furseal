@@ -1,0 +1,12 @@
+
+
+Building a new DB, current time: 07/13/2026 15:42:21
+New DB name:   /vol/cluster-data/rchen/git/epi_clock_furseal/data/refgenome/reference_db
+New DB title:  data/refgenome/arcgaz_anc_h1.fa
+Sequence type: Nucleotide
+Deleted existing Nucleotide BLAST database named /vol/cluster-data/rchen/git/epi_clock_furseal/data/refgenome/reference_db
+Keep MBits: T
+Maximum file size: 3000000000B
+Adding sequences from FASTA; added 557 sequences in 45.4527 seconds.
+
+

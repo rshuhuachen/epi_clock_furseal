@@ -103,7 +103,7 @@ ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Age), size = 3) +
   scale_color_viridis_c(option="inferno")-> pca_plot_age
 pca_plot_age # pc2 already seems to capture age variance
 
-cowplot::plot_grid(pca_plot_sex, pca_plot_age, ncol = 1, labels = c("A", "B"), label_fontface = "", label_size = 16) -> supp_1
+cowplot::plot_grid(pca_plot_sex, pca_plot_age, ncol = 1, labels = c("A", "B"), label_size = 16) -> supp_1
 ggsave(supp_1, file = "plots/sup/sup_1_PCA.png", width=8, height=7)
 
 # identify outliers with PCA, median +- 2.5 * MAD https://www.sciencedirect.com/science/article/pii/S0022103113000668

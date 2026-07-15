@@ -106,7 +106,10 @@ ggplot(samples, aes(x = Age, y = pred_age_pinni.V1)) + geom_point(shape = 21, si
   labs(x = "Chronological age", y = "Epigenetic age") +
   scale_fill_manual(values = c(clrs[6], clrs[7])) 
 
-
+mae <- mean(abs(samples$pred_age_pinni.V1 - samples$Age),na.rm=T)
+rmse <- sqrt(mean((samples$pred_age_pinni.V1 - samples$Age)^2,na.rm=T))
+cor_val <- cor(samples$pred_age_pinni.V1, samples$Age, use="complete")
+r2 <- cor_val^2
 
 ## foundation
 foundation <- read.csv("foundation/ResultsClock/ResultsClock/www/mammalianarray_default_sealpredictions.csv")
