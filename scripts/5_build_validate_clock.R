@@ -111,8 +111,8 @@ samples <- left_join(samples, df_pred_loiocv[,c("SID", "residual_loiocv")], by =
 prediction <- samples[,c("SID", "Age", "pred_loocv", "diff_loocv", "residual_loocv", "pred_loiocv", "diff_loiocv", "residual_loiocv")]
 save(prediction, file = "output/predicted_ages.RData")
 
-summary(lm(residual_loocv ~ Sex, data = samples)) #tendency sex
-summary(lm(residual_loocv ~ Sex + Age, data = samples)) #tendency sex
+summary(lm(residual_loocv ~ Sex, data = samples)) # ns
+summary(lm(residual_loocv ~ Sex + Age, data = samples)) # ns
 
 summary(lm(residual_loiocv ~ Sex, data = samples)) #ns
 summary(lm(residual_loiocv ~ Sex + Age, data = samples)) #ns
@@ -134,6 +134,7 @@ select <- rownames(x) %in% meta_oldest$SID
 
 x_loocv <- x[select, , drop = FALSE]
 y_loocv <- y[select]
+ids_full <- meta$uniqueID[match(rownames(x), meta$SID)]
 ids_loocv <- ids_full[select]
 
 x_final_loocv <- x_loocv
@@ -175,8 +176,15 @@ save(coef_df_loocv, file = "output/clock/clock_coef_all_loocv.RData")
 final_alpha_loiocv  <- median(out_loiocv$best_alpha_per_sample)
 final_lambda_loiocv <- median(out_loiocv$best_lambda_per_sample)
 
+# impute
+x_means <- colMeans(x, na.rm = TRUE)
+
+for (j in seq_len(ncol(x))) {
+  x[is.na(x[, j]), j] <- x_means[j]
+}
+
 # build final model
-final_model_loiocv <- glmnet(x = x_final,
+final_model_loiocv <- glmnet(x = x,
                             y = y,
                             alpha = final_alpha_loiocv,
                             lambda = final_lambda_loiocv,
@@ -197,7 +205,7 @@ rownames(coef_df_loiocv) <- NULL
 coef_df_loiocv <- coef_df_loiocv %>% mutate(coef_bi = as.factor(case_when(
   coefficient > 0 ~ "positive",
   coefficient < 0 ~ "negative"
-))) # 207 cpgs
+))) # 194 cpgs
 
 save(coef_df_loiocv, file = "output/clock/clock_coef_all_loiocv.RData")
 

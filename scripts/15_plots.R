@@ -16,7 +16,7 @@ p_thres_age <- subset(out_lmer, sig_age == "sig") %>% arrange(desc(age_pval))
 ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
   labs(x = expression("Age estimate"), y = "-log10(p-value)") +
-  scale_color_manual(values=clrs_age) +
+  scale_color_manual(values=c("#6B1C62FF", "#DD522EFF")) +
   geom_hline(yintercept=p_thres_age$age_pval[1], col="darkred", linetype="dotted")+
   geom_vline(xintercept=0, col="darkred", linetype="dotted")+
   theme(legend.position="none") -> volcano_age
@@ -42,8 +42,8 @@ sig_age %>% arrange(age_qval) %>% head(n=1) -> top_age
 
 ggplot(subset(betas_long, Probe_ID == top_age$probe_id[1] & SID != "AGP10195" & SID != "AGP07052"),
        aes(x = Age, y = beta)) + 
-  geom_point(size=3, position="jitter", col=clrs_age[1]) + 
-  geom_smooth(method=lm, col=clrs_age[1]) + 
+  geom_point(size=3, position="jitter", col="#6B1C62FF") + 
+  geom_smooth(method=lm, col="#6B1C62FF") + 
   labs(x = "Age", y = "Beta value") +
   theme(legend.position = "bottom") -> example_age
 example_age
@@ -64,19 +64,17 @@ ggplot(out_lmer, aes(x = sex_estimate, y = -log10(as.numeric(sex_pval)))) +
 volcano_sex
 
 ##### fig 1d number of sig sites per chromosome #####
-
-probes <- fread(file="data/chip/GPL28271-57075.txt")
-probes <- subset(probes, ID %in% out_lmer$probe_id)
-
-data <- left_join(out_lmer, probes[,c("ID", "Human.CHR", "Dog.CanFam3.1_seqnames", "Dog.CanFam3.1_SYMBOL", "Dog.CanFam3.1_main_Categories")], by = c("probe_id" = "ID"))
+load(file="output/probe_alignment/aligned_probes_annotated.RData")
+probes <- subset(cpgs_annotated_id, probe %in% out_lmer$probe_id) # only those analysed
+data <- left_join(out_lmer, probes, by = c("probe_id" = "probe"))
 
 ### binomial test
 sig_sex <- subset(data, sig_sex == "sig")
-prop_cpg <- as.data.frame(summary(as.factor(sig_sex$Dog.CanFam3.1_seqnames)))
+prop_cpg <- as.data.frame(summary(as.factor(sig_sex$cpgs_gr.seqnames)))
 prop_cpg <- prop_cpg %>% rownames_to_column(var = "chr")
 names(prop_cpg)[2] <- "n_sig_sex"
 
-prop_cpg_all <- as.data.frame(summary(as.factor(probes$Dog.CanFam3.1_seqnames)))
+prop_cpg_all <- as.data.frame(summary(as.factor(probes$cpgs_gr.seqnames)))
 prop_cpg_all <- prop_cpg_all %>% rownames_to_column(var = "chr")
 names(prop_cpg_all)[2] <- "n_all"
 
@@ -99,11 +97,13 @@ for (i in 1:nrow(prop_cpg)){
 
 prop_cpg_binom <- cbind(prop_cpg, prop_cpg_binom)
 prop_cpg_binom <- prop_cpg_binom %>% mutate(sig_binom = case_when(pval < 0.05 ~ "sig", TRUE ~ "nonsig"))
-prop_cpg_binom$chr <- factor(prop_cpg_binom$chr, levels = c(1:38, "X", "NAs"))
-prop_cpg_binom <- prop_cpg_binom %>% arrange(chr)
+prop_cpg_binom <- subset(prop_cpg_binom, grepl("mscaf", prop_cpg_binom$chr)) # only main chr, not scaffolds
+prop_cpg_binom$chr_nr <- (gsub("mscaf_a1_", "", prop_cpg_binom$chr))
+prop_cpg_binom$chr_nr <- sub("^0+(?!$)", "", prop_cpg_binom$chr_nr, perl=TRUE) # remove leading zeros
+prop_cpg_binom$chr_nr <- factor(prop_cpg_binom$chr_nr, levels = c(1:17, "x"))
 
 # plot
-ggplot(prop_cpg_binom[c(1:20,39),], aes(x = chr, y = prop, fill = sig_binom)) + 
+ggplot(prop_cpg_binom, aes(x = chr_nr, y = prop, fill = sig_binom)) + 
   geom_col() + geom_hline(yintercept = nrow(sig_sex)/nrow(out_lmer), col = "darkred", linetype = "dotted") + 
   theme(legend.position="none") + labs( x = "Chromosome", y = "Proportion") +
   scale_fill_manual(values = clrs_sex)-> prop_sig_plot
