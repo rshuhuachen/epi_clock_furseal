@@ -16,6 +16,7 @@ p_thres_age <- subset(out_lmer, sig_age == "sig") %>% arrange(desc(age_pval))
 ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
   labs(x = expression("Age estimate"), y = "-log10(p-value)") +
+  coord_cartesian(xlim=c(-0.3,0.3))+
   scale_color_manual(values=c("#6B1C62FF", "#DD522EFF")) +
   geom_hline(yintercept=p_thres_age$age_pval[1], col="darkred", linetype="dotted")+
   geom_vline(xintercept=0, col="darkred", linetype="dotted")+
@@ -57,6 +58,7 @@ ggplot(out_lmer, aes(x = sex_estimate, y = -log10(as.numeric(sex_pval)))) +
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_sex))) +
   labs(x = expression("Sex estimate"), y = "-log10(p-value)") +
   scale_color_manual(values=clrs_sex) +
+  coord_cartesian(xlim=c(-6,6))+
   geom_hline(yintercept=p_thres_sex$age_pval[1], col="darkred", linetype="dotted")+
   geom_vline(xintercept=0, col="darkred", linetype="dotted")+
   theme(legend.position="none") -> volcano_sex
@@ -143,6 +145,13 @@ fig1 <- cowplot::plot_grid(volcano_age, example_age,
                            labels="auto",
                            label_fontface = "plain", label_size = 22,
                            align = "hv", axis = "lb")
+
+ggsave(volcano_age, file = "plots/main/fig1a_volcano_age.png", width = 8, height=8)
+ggsave(example_age, file = "plots/main/fig1b_example_age.png", width = 8, height=8)
+ggsave(volcano_sex, file = "plots/main/fig1c_volcano_sex.png", width = 8, height=8)
+ggsave(example_sex, file = "plots/main/fig1d_example_sex.png", width = 8, height=8)
+ggsave(prop_sig_plot, file = "plots/main/fig1e_prop_sig.png", width = 8, height=8)
+ggsave(example_inter, file = "plots/main/fig1f_example_inter.png", width = 8, height=8)
 
 ggsave(fig1, file = "plots/main/fig1.png", width = 16, height=18)
 
