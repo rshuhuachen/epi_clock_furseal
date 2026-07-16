@@ -21,10 +21,10 @@ summary(as.factor(main$Sex))
 # do manual: make a huge data frame that is long: one col for sample, one for probe, one for value (beta)
 betas_long <- betas_filtered %>%
   tidyr::pivot_longer(
-  cols = -Probe_ID,          # everything except the probe column
-  names_to = "SID",
-  values_to = "beta"
-)
+    cols = -Probe_ID,          # everything except the probe column
+    names_to = "SID",
+    values_to = "beta"
+  )
 
 # merge with metadata
 betas_long <- left_join(betas_long, meta, by = "SID")
@@ -39,9 +39,9 @@ save(lmerbatch, file="output/preprocess/lmer_batch_effect.RData")
 table(meta$Project, meta$Sex)
 
 meta <- meta %>% mutate(age_cat = case_when(
-                        Age == 0 ~ "Pup",
-                        Age > 0 & Age < 6 ~ "Sub-adult", 
-                        Age >= 6 ~ "Adult"))
+  Age == 0 ~ "Pup",
+  Age > 0 & Age < 6 ~ "Sub-adult", 
+  Age >= 6 ~ "Adult"))
 
 table(meta$Project, meta$Sex, meta$age_cat)
 
@@ -179,7 +179,7 @@ ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) +
   scale_color_manual(values=c(clrs[1], clrs[2])) +
   geom_hline(yintercept=0.05, col="darkred", linetype="dotted")+
   geom_vline(xintercept=0, col="darkred", linetype="dotted")+
-   theme(legend.position="none") -> volcano_age
+  theme(legend.position="none") -> volcano_age
 
 volcano_age
 
@@ -213,3 +213,7 @@ ggplot(subset(betas_long, Probe_ID == "cg21329721"),
   scale_colour_manual(values = c(clrs[6], clrs[7])) +
   labs(x = "Age", y = "Beta value") # most sig sex effect
 
+
+### Annotate sex-linked ones ####
+genes_sig_sex <- subset(sig_sex, similar != "Unannotated" & !is.na(similar))
+write.csv(unique(genes_sig_sex$similar), file = "output/sex/genes_sig_sex.csv", quote=F, row.names = F)
