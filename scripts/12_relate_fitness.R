@@ -130,7 +130,7 @@ summary(lmerTest::lmer(residual_loocv ~ pups_before + detrended_annual_mean + Ag
 ggplot(pups_per_mom, aes(x = pups_before, y = residual_loocv)) + geom_smooth(method='lm') + geom_point() + 
   labs(x= "Number of pups before focal year", y = "Residual (LOOCV)") -> plot_females
 
-ggsave(plot_females, file = "plots/fitness/female_pups_residual.png", width=10, height = 8)
+ggsave(plot_females, file = "plots/fitness/female_pups_residual.png", width=8, height = 6)
 
 pups_per_mom <- left_join(pups_per_mom, smlh, by = c("SID" = "SampleID"))
 summary(lmerTest::lmer(residual_loocv ~ sMLH_9msat + detrended_annual_mean + Age + (1|birthyear), data = pups_per_mom))
