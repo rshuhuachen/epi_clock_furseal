@@ -172,6 +172,7 @@ out_lmer <- out_lmer %>% mutate(sig_age = case_when(age_qval < 0.05 ~ "sig", TRU
                                 sig_inter = case_when(inter_qval < 0.05 ~ "sig", TRUE ~ "nonsig"))
 
 save(out_lmer, file = "output/preprocess/lmer_out.RData")
+load(file = "output/preprocess/lmer_out.RData")
 
 ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
@@ -215,5 +216,13 @@ ggplot(subset(betas_long, Probe_ID == "cg21329721"),
 
 
 ### Annotate sex-linked ones ####
+load(file="output/probe_alignment/aligned_probes_annotated.RData")
+probes <- subset(cpgs_annotated_id, probe %in% out_lmer$probe_id) # only those analysed
+data <- left_join(out_lmer, probes, by = c("probe_id" = "probe"))
+
+sig_sex <- subset(data, sig_sex == "sig")
 genes_sig_sex <- subset(sig_sex, similar != "Unannotated" & !is.na(similar))
 write.csv(unique(genes_sig_sex$similar), file = "output/sex/genes_sig_sex.csv", quote=F, row.names = F)
+
+genes_all <- subset(data, similar != "Unannotated" & !is.na(similar))
+write.csv(unique(genes_all$similar), file = "output/sex/genes_all.csv", quote=F, row.names = F)

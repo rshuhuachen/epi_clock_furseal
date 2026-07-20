@@ -1,73 +1,91 @@
-# full clock but leave out sex chromosomes
+### ============================================================
+### Additional analysis: autosomal-only epigenetic clock
+### Removes sex-chromosome CpGs and re-runs the same LOOCV/LOIOCV
+### comparison, then compares performance against the full (all-CpG)
+### clock built in clock_analysis_pipeline.R.
+###
+### Run clock_analysis_pipeline.R first - this script reuses its
+### saved all-CpG results rather than recomputing them.
+### ============================================================
 
-# packages
-pacman::p_load(data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4, nestedcv)
+pacman::p_load(data.table, dplyr, tidyr, tibble, glmnet, ggplot2)
 
-# set theme
 source("scripts/theme_ggplot.R")
-
-# load filtered data
-
-load(file = "data/preprocessed/betas_filtered.RData")
-probes <- fread(file="data/chip/GPL28271-57075.txt")
-autosomal <- subset(probes, Human.CHR != "chrX" & Human.CHR != "chrY")
-betas_filtered_auto <- subset(betas_filtered, Probe_ID %in% autosomal$ID)
-
-# metadata 
-load(file = "data/metadata_corrected.RData") 
+source("scripts/functions/function_loiocv_glmnet.R")   # loocv_glmnet_clock, loiocv_glmnet_clock
+source("scripts/functions/function_bootstrap.R")        # bootstrap_cpg_stability
+source("scripts/functions/clock_helpers.R")
 
 set.seed(1908)
 
-# x: matrix, rows = samples, cols = CpGs (use M-values or Betas) 
+## ---- Load data ----
+load("data/preprocessed/betas_filtered.RData")
+load("data/metadata_corrected.RData")
+probes_coords <- read.csv("output/probe_alignment/probes_final_usable_with_coords.csv")
 
-# Samples = rows
-matrix <- as.data.frame(t(betas_filtered_auto[,-1]))
-colnames(matrix) <- betas_filtered_auto$Probe_ID
-samples <- meta[match(rownames(matrix), meta$SID), ]
+## ============================================================
+## Build the autosomal-only matrix and run the same comparison
+## ============================================================
 
-x <- as.matrix(matrix)
+betas_filtered_auto <- filter_autosomal_probes(betas_filtered, probes_coords,
+                                               sex_chr = "mscaf_a1_x")
 
-# y = chronological age (could consider a transformation)
-y <- as.numeric(samples$Age)
+matrix_auto <- as.data.frame(t(betas_filtered_auto[, -1]))
+colnames(matrix_auto) <- betas_filtered_auto$Probe_ID
 
-### use own function LOOCV + impute 
-source("scripts/functions/function_loocv_glmnet.R")
+n_total_cpgs <- nrow(betas_filtered)
+n_auto_cpgs  <- nrow(betas_filtered_auto)
+message("Autosomal-only matrix: ", n_auto_cpgs, " CpGs (", n_total_cpgs - n_auto_cpgs,
+        " sex-chromosome CpGs removed out of ", n_total_cpgs, " total)")
 
-out_auto <- loocv_glmnet_clock(x = x, y = y)
-save(out_auto, file = "output/output_loocv_glmnet_allsamples_autosomal.RData")
+auto_data <- subset_samples(matrix_auto, meta, ids = rownames(matrix_auto))
+x_auto <- auto_data$x
+y_auto <- auto_data$y
 
-# mae = 1.84, 2.48 = rmse, cor = 0.82, r2 = 0.67
-samples <- cbind(samples, pred_age = out_auto$predictions)
+results_auto <- run_clock_comparison(
+  x_auto, y_auto, meta, label = "allsamples_autosomal",
+  fill_col = "Sex", fill_values = c(clrs[6], clrs[11])
+)
 
-ggplot(samples, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, col = "black",aes(fill = Sex)) + 
-  geom_smooth(method='lm', colour = clrs[10]) + 
-  labs(x = "Chronological age", y = "Epigenetic age") +
-  scale_fill_manual(values = c(clrs[6], clrs[7])) -> plot_clock_all
-plot_clock_all
+samples_auto     <- results_auto$samples
+best_method_auto <- results_auto$best_method
+core_cpgs_auto   <- results_auto$core_cpgs
 
-ggsave(plot_clock_all, file = "plots/plot_clock_out_allsamples_auto.png", width=12, height=10)
+## ============================================================
+## Compare against the full (all-CpG) clock from the main pipeline
+## ============================================================
 
-samples$residual_all <- samples$Age - samples$pred_age
+out_loocv_all  <- readRDS("output/output_loocv_glmnet_allsamples.rds")
+out_loiocv_all <- readRDS("output/output_loiocv_glmnet_allsamples.rds")
 
-summary(lm(residual_all ~ Sex, data = samples)) #ns
+comparison <- data.frame(
+  cpg_set = rep(c("all_cpgs", "autosomal_only"), each = 2),
+  method  = rep(c("loocv", "loiocv"), times = 2),
+  mae  = c(out_loocv_all$mae,  out_loiocv_all$mae,
+           results_auto$cv_outputs$loocv$mae,  results_auto$cv_outputs$loiocv$mae),
+  rmse = c(out_loocv_all$rmse, out_loiocv_all$rmse,
+           results_auto$cv_outputs$loocv$rmse, results_auto$cv_outputs$loiocv$rmse),
+  cor  = c(out_loocv_all$cor,  out_loiocv_all$cor,
+           results_auto$cv_outputs$loocv$cor,  results_auto$cv_outputs$loiocv$cor),
+  r2   = c(out_loocv_all$r2,   out_loiocv_all$r2,
+           results_auto$cv_outputs$loocv$r2,   results_auto$cv_outputs$loiocv$r2)
+)
 
-# final model
+print(comparison)
+write.csv(comparison, "output/clock_comparison_all_vs_autosomal.csv", row.names = FALSE)
 
-# choose best alpha and lambda
-final_alpha  <- median(out$best_alpha_per_sample)
-final_lambda <- median(out$best_lambda_per_sample)
+## ---- Quick visual comparison of MAE across the four models ----
+p_compare <- ggplot(comparison, aes(x = method, y = mae, fill = cpg_set)) +
+  geom_col(position = position_dodge(width = 0.7), width = 0.6) +
+  labs(x = "CV method", y = "Mean absolute error (years)",
+       fill = "CpG set", title = "Clock performance: all CpGs vs. autosomal-only") +
+  theme_minimal()
 
-# impute on all data
-x_final <- x
-col_means <- colMeans(x_final, na.rm = TRUE)
+print(p_compare)
+ggsave("plots/plot_comparison_all_vs_autosomal_mae.png", p_compare, width = 8, height = 6)
 
-for (j in seq_len(ncol(x_final))) {
-  x_final[is.na(x_final[, j]), j] <- col_means[j]
-}
+### Does sex still affect the residuals?
+samples     <- results_auto$samples
 
-# build final model
-final_model <- glmnet(x = x_final,
-                      y = y,
-                      alpha = final_alpha,
-                      lambda = final_lambda,
-                      standardize = T)
+## ---- Sex effect on residuals (all-CpG clock) ----
+print(summary(lm(residual_loocv  ~ Sex, data = samples)))
+print(summary(lm(residual_loocv  ~ Sex + Age, data = samples)))

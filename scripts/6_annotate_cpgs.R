@@ -49,5 +49,17 @@ ggplot(prop_cpg_inter, aes(x = chr_nr, y = prop)) + geom_col() + geom_hline(yint
 prop_inter_plot
 ggsave(prop_inter_plot, filename="plots/plot_sig_inter_per_chr.png", width=12,height=10)
 
+### CORE CpGs LOOCV all samples ####
+load(file = "output/output_loocv_allsamples_core.RData")
+core_loocv <- left_join(core_loocv, cpgs_annotated_id, by = c("CpG" = "probe"))
+
+genes_clock <- subset(core_loocv, similar != "Unannotated" & !is.na(similar))
+write.csv(unique(genes_clock$similar), file = "output/clock/genes_clock.csv", quote=F, row.names = F)
+
+load(file = "output/clock/clock_coef_all.RData")
+all_loocv <- left_join(as.data.frame(results_all$core_cpgs$loocv), cpgs_annotated_id, by = c("CpG" = "probe"))
+genes_all <- subset(all_loocv, similar != "Unannotated" & !is.na(similar))
+write.csv(unique(genes_all$similar), file = "output/clock/genes_all_loocv.csv", quote=F, row.names = F)
+
 
 
