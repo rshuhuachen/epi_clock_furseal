@@ -1,10 +1,15 @@
-pacman::p_load(readxl, dplyr, data.table, tibble)
+pacman::p_load(readxl, dplyr, data.table, tibble, ggplot2)
 fitness <- read_excel("data/fitness_data_epi_males[87].xlsx")
 effort <- read_excel("data/days_ashore_epi_males[91].xlsx")
-load(file = "output/predicted_ages.RData")
+smlh <- read_excel("data/sMLH_msats_all_genotyped_individuals.xlsx")
+
 #write.csv(prediction, file = "output/predicted_ages.csv", row.names = F, quote=F)
+source("scripts/theme_ggplot.R")
 
 load(file = "data/metadata_corrected.RData") 
+
+load(file = "output/clock/clock_coef_all.RData")
+samples     <- results_all$samples
 
 # sam data
 #~~ Add SAM index to the df with male counts per year
@@ -60,19 +65,19 @@ effort_cum <- effort %>%
 tenure <- left_join(tenure, effort_cum, by = c("SID" = "SampleID", "SamplingYear" = "Season", "uniqueID"))
 
 # merge with acceleration
-tenure <- left_join(tenure, prediction[,c("SID", "pred_age", "residual")], by = "SID")
+tenure <- left_join(tenure, samples[,c("SID", "pred_loocv", "residual_loocv")], by = "SID")
 
 # model
-ggplot(tenure, aes(x = residual)) + geom_histogram()
+ggplot(tenure, aes(x = residual_loocv)) + geom_histogram()
 
 # merge with sam
 tenure <- left_join(tenure, sam, by = c("PupBirthyear" = "year")) # birthyear
-summary(lmerTest::lmer(residual ~ days_before + detrended_annual_mean + Age + (1|SamplingYear), data = tenure)) # pos tendency! more days, higher residual (higher age)
 
-summary(lmerTest::lmer(residual ~ years_before + detrended_annual_mean + Age + (1|SamplingYear), data = tenure)) # sig negative! more years, smaller residual (higher age)
+summary(lmerTest::lmer(residual_loocv ~ days_before + detrended_annual_mean + Age + (1|SamplingYear), data = tenure)) # pos tendency! more days, higher residual (higher age)
+summary(lmerTest::lmer(residual_loocv ~ years_before + detrended_annual_mean + Age + (1|SamplingYear), data = tenure)) # NS
 
-ggplot(tenure, aes(x = residual, y = days_before)) + geom_smooth(method='lm') + geom_point()
-ggplot(tenure, aes(x = residual, y = years_before)) + geom_smooth(method='lm') + geom_point()
+ggplot(tenure, aes(x = days_before, y = residual_loocv)) + geom_smooth(method='lm') + geom_point()
+ggplot(tenure, aes(x = years_before, y = residual_loocv)) + geom_smooth(method='lm') + geom_point()
 
 save(tenure, file = "output/tenure_data.RData")
 
@@ -108,50 +113,53 @@ pups_cum <- mother_ids %>%
   mutate(pups_before = coalesce(pups_before, 0))
 
 # merge with acceleration
-pups_per_mom <- left_join(pups_cum, prediction[,c("SID", "pred_age", "residual")], by = "SID")
+pups_per_mom <- left_join(pups_cum, samples[,c("SID", "pred_loocv", "residual_loocv")], by = "SID")
 
 # merge with sam
 pups_per_mom <- left_join(pups_per_mom, sam, by = c("birthyear" = "year")) # birthyear
 
 # model
-ggplot(pups_per_mom, aes(x = residual)) + geom_histogram()
+ggplot(pups_per_mom, aes(x = residual_loocv)) + geom_histogram()
 
-summary(lm(residual ~ pups_before + Age, data = pups_per_mom)) # sig positive! more pups, higher residual (higher age)
-summary(lmerTest::lmer(residual ~ pups_before + detrended_annual_mean + Age + (1|birthyear), data = pups_per_mom))
+summary(lm(residual_loocv ~ pups_before , data = pups_per_mom)) # ns
+summary(lmerTest::lmer(residual_loocv ~ pups_before + detrended_annual_mean + Age + (1|birthyear), data = pups_per_mom))
+
 # control for SAM of birth year but could be sex-specific, given year then SAM also affects that reproduce
 # average SAM across last years
 
-ggplot(pups_per_mom, aes(x = residual, y = pups_before)) + geom_smooth(method='lm') + geom_point()
+ggplot(pups_per_mom, aes(x = pups_before, y = residual_loocv)) + geom_smooth(method='lm') + geom_point() + 
+  labs(x= "Number of pups before focal year", y = "Residual (LOOCV)") -> plot_females
 
-pups_per_mom <- left_join(pups_per_mom, sMLH_msats_all_genotyped_individuals, by = c("SID" = "SampleID"))
-summary(lm(residual ~ sMLH_9msat, data = pups_per_mom))
+ggsave(plot_females, file = "plots/fitness/female_pups_residual.png", width=10, height = 8)
+
+pups_per_mom <- left_join(pups_per_mom, smlh, by = c("SID" = "SampleID"))
+summary(lmerTest::lmer(residual_loocv ~ sMLH_9msat + detrended_annual_mean + Age + (1|birthyear), data = pups_per_mom))
 save(pups_per_mom, file = "output/pups_per_mom.RData")
 
 ##### now model pups - BW: development ####
 
 pups <- subset(meta, Age == 0)
 pups <- left_join(pups[,c("SID", "Sex")], data_f[,c("PupTissueID", "PupWeight", "PupBirthyear")], by = c("SID" = "PupTissueID"))
-pups <- left_join(pups, prediction[,c("SID", "pred_age", "residual")], by = "SID")
+pups <- left_join(pups, samples[,c("SID", "pred_loocv", "residual_loocv")], by = "SID")
 
 save(pups, file = "output/pups_weight.RData")
 
 # model
-ggplot(pups, aes(x = residual)) + geom_histogram()
-summary(lmerTest::lmer(residual ~ PupWeight + Sex + (1|PupBirthyear), data = pups)) # NS
-ggplot(pups, aes(x = residual, y = PupWeight)) + geom_smooth(method='lm') + geom_point()
+ggplot(pups, aes(x = residual_loocv)) + geom_histogram()
+summary(lmerTest::lmer(residual_loocv ~ PupWeight + Sex + (1|PupBirthyear), data = pups)) # NS
+ggplot(pups, aes(x = PupWeight, y = residual_loocv)) + geom_smooth(method='lm') + geom_point()
 
 ### model inbreeding both for males and females ####
 #inbreeding
 
-smlh <- read_excel("data/sMLH_msats_all_genotyped_individuals.xlsx")
-pups_per_mom <- left_join(pups_per_mom, smlh[,c("SampleID", "sMLH_9msat", "sMLH_39msat")], by = c("SID" = "SampleID"))
+
 pups_per_mom$SamplingYear = pups_per_mom$year
 tenure$Sex <- "Male"
 pups_per_mom$Sex <- "Female"
-inbreeding <- rbind(tenure[,c("SID", "residual", "SamplingYear", "sMLH_9msat", "sMLH_39msat", "Sex")],
-                    pups_per_mom[,c("SID", "residual", "SamplingYear", "sMLH_9msat", "sMLH_39msat", "Sex")])
+inbreeding <- rbind(tenure[,c("SID", "residual_loocv", "SamplingYear", "sMLH_9msat", "sMLH_39msat", "Sex", "Age", "detrended_annual_mean")],
+                    pups_per_mom[,c("SID", "residual_loocv", "SamplingYear", "sMLH_9msat", "sMLH_39msat", "Sex", "Age", "detrended_annual_mean")])
 
-summary(lmerTest::lmer(residual ~ sMLH_39msat + Sex + (1|SamplingYear), data = inbreeding)) # NS
-summary(lmerTest::lmer(residual ~ sMLH_9msat + Sex + (1|SamplingYear), data = inbreeding)) # NS
-ggplot(inbreeding, aes(x = residual, y = sMLH_39msat)) + geom_smooth(method='lm') + geom_point()
+summary(lmerTest::lmer(residual_loocv ~ sMLH_39msat + Sex + detrended_annual_mean+ Age+ (1|SamplingYear), data = inbreeding)) # NS
+summary(lmerTest::lmer(residual_loocv ~ sMLH_9msat + Sex + detrended_annual_mean+Age+(1|SamplingYear), data = inbreeding)) # NS
+ggplot(inbreeding, aes(x = sMLH_39msat, y = residual_loocv)) + geom_smooth(method='lm') + geom_point()
 
