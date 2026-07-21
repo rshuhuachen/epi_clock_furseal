@@ -27,6 +27,8 @@ load("data/metadata_corrected.RData")
 matrix <- as.data.frame(t(betas_filtered[, -1]))
 colnames(matrix) <- betas_filtered$Probe_ID
 
+meta <- subset(meta, SID %in% rownames(x))
+
 ## ============================================================
 ## STEP 1 & 2: All CpGs - LOOCV vs LOIOCV
 ## ============================================================
@@ -34,6 +36,10 @@ colnames(matrix) <- betas_filtered$Probe_ID
 all_data <- subset_samples(matrix, meta, ids = rownames(matrix))
 x <- all_data$x
 y <- all_data$y
+
+# n males and n females in data
+meta_filtered <- subset(meta, SID %in% names(betas_filtered))
+summary(as.factor(meta_filtered$Sex))
 
 results_all <- run_clock_comparison(
   x, y, meta, label = "allsamples",

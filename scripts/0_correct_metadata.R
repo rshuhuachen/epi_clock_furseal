@@ -57,10 +57,10 @@ ids_dup <- ids %>%
 
 # dups because there are V8 and V9 versions of unique ID. select those that have V9 which is the latest version
 wrong_version <- ids_dup %>%
-  filter(grepl("V9", uniqueID))
+  filter(grepl("V8", uniqueID))
 
 `%!in%` = Negate(`%in%`)
-ids_sub <- subset(ids, SampleID %!in% wrong_version$SampleID)
+ids_sub <- subset(ids, uniqueID %!in% wrong_version$uniqueID)
 
 meta <- left_join(meta, ids_sub, by = c("SID" = "SampleID"))
 
