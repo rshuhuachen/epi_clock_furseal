@@ -62,7 +62,7 @@ wrong_version <- ids_dup %>%
 `%!in%` = Negate(`%in%`)
 ids_sub <- subset(ids, SampleID %!in% wrong_version$SampleID)
 
-meta <- left_join(meta, ids, by = c("SID" = "SampleID"))
+meta <- left_join(meta, ids_sub, by = c("SID" = "SampleID"))
 
 #### save updated and corrected metadata file ####
 
