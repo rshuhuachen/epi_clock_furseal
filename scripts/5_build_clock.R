@@ -14,9 +14,9 @@ pacman::p_load(sesame, data.table, dplyr, tidyr, tibble, stringr, readr,
                readxl, glmnet, ggplot2, lme4)
 
 source("scripts/theme_ggplot.R")
-source("scripts/functions/function_loiocv_glmnet.R")   # loocv_glmnet_clock, loiocv_glmnet_clock
-source("scripts/functions/function_bootstrap.R")        # bootstrap_cpg_stability
-source("scripts/functions/clock_helpers.R")             # helper functions (this pipeline)
+source("scripts/functions/function_loiocv_glmnet.R") # loocv_glmnet_clock, loiocv_glmnet_clock
+source("scripts/functions/function_bootstrap.R") # bootstrap_cpg_stability
+source("scripts/functions/clock_helpers.R") # helper functions (this pipeline)
 
 set.seed(1908)
 
@@ -26,8 +26,6 @@ load("data/metadata_corrected.RData")
 
 matrix <- as.data.frame(t(betas_filtered[, -1]))
 colnames(matrix) <- betas_filtered$Probe_ID
-
-meta <- subset(meta, SID %in% rownames(x))
 
 ## ============================================================
 ## STEP 1 & 2: All CpGs - LOOCV vs LOIOCV
@@ -47,13 +45,14 @@ results_all <- run_clock_comparison(
 )
 
 save(results_all, file = "output/clock/clock_coef_all.RData")
-samples     <- results_all$samples
+samples <- results_all$samples
 best_method <- results_all$best_method
-core_cpgs   <- results_all$core_cpgs
+core_cpgs <- results_all$core_cpgs
 
 ## ---- Sex effect on residuals (all-CpG clock) ----
-print(summary(lm(residual_loocv  ~ Sex, data = samples)))
-print(summary(lm(residual_loocv  ~ Sex + Age, data = samples)))
+print(summary(lm(residual_loocv ~ Sex, data = samples)))
+print(summary(lm(residual_loocv ~ Sex + Age, data = samples)))
+
 print(summary(lm(residual_loiocv ~ Sex, data = samples)))
 print(summary(lm(residual_loiocv ~ Sex + Age, data = samples)))
 
@@ -74,15 +73,13 @@ plot_effect_elbow(core_cpgs$loocv, save_path = "plots/effect_elbow_loocv_allsamp
 message(nrow(core_cpgs$loocv), " LOOCV core CpGs, now ranked by standardized effect size - ",
         "inspect plots/effect_elbow_loocv_allsamples.png to pick a practical cutoff, e.g.:")
 
-core_cpgs$loocv_sub <- head(core_cpgs$loocv, 1000)   # <- cutoff of 1000
+core_cpgs$loocv_sub <- head(core_cpgs$loocv, 1000) # <- cutoff of 1000
 
 core_loocv <- core_cpgs$loocv_sub
 save(core_loocv, file = "output/clock/core_cpgs_loocv_allsamples.RData")
 
-
 ## ============================================================
-## STEP 3: Sex-specific clocks (LOOCV only, and only if LOOCV won
-##          on the full all-CpG comparison)
+## STEP 3: Sex-specific clocks
 ## ============================================================
 
 if (best_method == "loocv") {
@@ -93,10 +90,10 @@ if (best_method == "loocv") {
   male_data   <- subset_samples(matrix, meta, male_ids)
   female_data <- subset_samples(matrix, meta, female_ids)
   
-  out_male   <- run_clock_cv(male_data$x,   male_data$y,   meta, method = "loocv", label = "males")
+  out_male   <- run_clock_cv(male_data$x, male_data$y, meta, method = "loocv", label = "males")
   out_female <- run_clock_cv(female_data$x, female_data$y, meta, method = "loocv", label = "females")
   
-  male_data$samples   <- add_predictions(male_data$samples,   out_male,   "pred_age")
+  male_data$samples   <- add_predictions(male_data$samples, out_male,   "pred_age")
   female_data$samples <- add_predictions(female_data$samples, out_female, "pred_age")
   
   plot_clock(male_data$samples, "pred_age", point_fill = clrs[7],
@@ -145,6 +142,16 @@ if (best_method == "loocv") {
   message("LOIOCV outperformed LOOCV - skipping sex-specific LOOCV clocks (step 3).")
 }
 
+final_model_male <- readRDS("output/clock/clock_coef_male.rds")
+final_model_female <- readRDS("output/clock/clock_coef_female.rds")
+
+# calculate residuals
+model_males <- lm(pred_age ~ Age, data = male_data$samples, na.action = na.exclude)
+male_data$samples$residuals_loocv <- residuals(model_males)
+
+model_females <- lm(pred_age ~ Age, data = female_data$samples, na.action = na.exclude)
+female_data$samples$residuals_loocv <- residuals(model_females)
+
 results_sex <- list(data = list("male" = male_data, "female" = female_data),
                     cv_outputs = list("male" = out_male, "female" = out_female),
                     final_models = list("male" = final_model_male, "female" = final_model_female),
@@ -155,6 +162,7 @@ results_sex <- list(data = list("male" = male_data, "female" = female_data),
                     core_cpgs = list("male" = core_cpgs_male, "female" = core_cpgs_female))
 
 save(results_sex, file = "output/clock/clock_coef_sex_specific.RData")
+load(file = "output/clock/clock_coef_sex_specific.RData")
 
 ## ============================================================
 ## STEP 4: Adult-only clock (LOOCV only, and only if LOOCV won)
@@ -221,7 +229,6 @@ if (best_method == "loocv") {
 save(repeated_male, file = "output/clock/repeated_male_data.RData")
 save(extreme_cpg_ids, file = "output/clock/extreme_cpg_ids.RData")
 save(extreme_cpg_plots, file = "output/clock/extreme_cpg_plots.RData")
-
 
 
 ### do the same (plot trajectories) but based on all-sample clock, 1000 cpgs

@@ -50,7 +50,7 @@ prop_inter_plot
 ggsave(prop_inter_plot, filename="plots/plot_sig_inter_per_chr.png", width=12,height=10)
 
 ### CORE CpGs LOOCV all samples ####
-load(file = "output/output_loocv_allsamples_core.RData")
+load(file = "output/clock/core_cpgs_loocv_allsamples.RData")
 core_loocv <- left_join(core_loocv, cpgs_annotated_id, by = c("CpG" = "probe"))
 
 genes_clock <- subset(core_loocv, similar != "Unannotated" & !is.na(similar))
