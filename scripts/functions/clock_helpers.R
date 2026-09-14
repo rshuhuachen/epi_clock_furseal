@@ -411,3 +411,95 @@ plot_effect_elbow <- function(ranked_cpgs, save_path = NULL) {
   print(p)
   p
 }
+
+# -----------------------------------------------------------
+# 20. Test the effect of sample size on LOOCV predictive performance.
+#     Randomly samples X *individuals* (male + female combined) at each
+#     size in `sample_sizes`, runs LOOCV, and records performance
+#     metrics only (no final model / bootstrap / plots) - repeated
+#     `n_iter` times per size to average out sampling noise.
+#
+#     Sampling is done at the individual (uniqueID) level rather than
+#     the raw sample/row level: LOOCV internally reduces repeated
+#     samples to one (oldest) per individual, so sampling X individuals
+#     guarantees the CV actually trains on X samples after that
+#     internal dedup - sampling X raw rows would not, whenever a draw
+#     happened to include more than one sample from the same person.
+# -----------------------------------------------------------
+test_sample_size_effect <- function(matrix, meta, sample_sizes = c(20, 40, 60, 80, 100, 120),
+                                    n_iter = 10, seed = 123, verbose = FALSE) {
+  set.seed(seed)
+  
+  all_ids <- unique(meta$uniqueID[meta$SID %in% rownames(matrix)])
+  results <- list()
+  counter <- 1
+  
+  for (n in sample_sizes) {
+    
+    if (n > length(all_ids)) {
+      warning("Sample size ", n, " exceeds available individuals (", length(all_ids),
+              "); skipping.")
+      next
+    }
+    
+    for (iter in seq_len(n_iter)) {
+      
+      sampled_ids  <- sample(all_ids, n)
+      sampled_sids <- meta$SID[meta$uniqueID %in% sampled_ids & meta$SID %in% rownames(matrix)]
+      
+      sub <- subset_samples(matrix, meta, ids = sampled_sids)
+      
+      out <- tryCatch(
+        loocv_glmnet_clock(x = sub$x, y = sub$y, metadata = meta, verbose = verbose),
+        error = function(e) {
+          message("Sample size ", n, ", iteration ", iter, " failed: ", conditionMessage(e))
+          NULL
+        }
+      )
+      
+      if (!is.null(out)) {
+        results[[counter]] <- data.frame(
+          sample_size = n,
+          iteration   = iter,
+          n_effective = length(out$sample_id),   # actual N after LOOCV's internal dedup
+          mae  = out$mae,
+          rmse = out$rmse,
+          cor  = out$cor,
+          r2   = out$r2
+        )
+        counter <- counter + 1
+      }
+    }
+    
+    message("Finished sample size ", n, " (", n_iter, " iterations).")
+  }
+  
+  bind_rows(results)
+}
+
+# -----------------------------------------------------------
+# 21. Plot performance metric vs. sample size, mean +/- SD across
+#     the n_iter random draws at each size.
+# -----------------------------------------------------------
+plot_sample_size_effect <- function(results, metric = "mae", save_path = NULL) {
+  
+  summary_df <- results %>%
+    group_by(sample_size) %>%
+    summarise(
+      mean_val = mean(.data[[metric]], na.rm = TRUE),
+      sd_val   = sd(.data[[metric]], na.rm = TRUE),
+      .groups = "drop"
+    )
+  
+  p <- ggplot(summary_df, aes(x = sample_size, y = mean_val)) +
+    geom_ribbon(aes(ymin = mean_val - sd_val, ymax = mean_val + sd_val),
+                alpha = 0.15, fill = "steelblue") +
+    geom_line(colour = "steelblue") +
+    geom_point(size = 2, colour = "steelblue") +
+    labs(x = "Sample size (individuals)", y = toupper(metric),
+         title = paste("Effect of sample size on LOOCV", toupper(metric)))
+  
+  if (!is.null(save_path)) ggsave(save_path, p, width = 8, height = 6)
+  print(p)
+  p
+}

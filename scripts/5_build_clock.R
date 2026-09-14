@@ -45,6 +45,7 @@ results_all <- run_clock_comparison(
 )
 
 save(results_all, file = "output/clock/clock_coef_all.RData")
+load(file = "output/clock/clock_coef_all.RData")
 samples <- results_all$samples
 best_method <- results_all$best_method
 core_cpgs <- results_all$core_cpgs
@@ -55,6 +56,8 @@ print(summary(lm(residual_loocv ~ Sex + Age, data = samples)))
 
 print(summary(lm(residual_loiocv ~ Sex, data = samples)))
 print(summary(lm(residual_loiocv ~ Sex + Age, data = samples)))
+
+out_all <- readRDS("output/output_loocv_glmnet_allsamples.rds")
 
 ### LOOCV had alpha = 0 so all CpGs were retained, further filter
 ## ============================================================
@@ -141,6 +144,9 @@ if (best_method == "loocv") {
 } else {
   message("LOIOCV outperformed LOOCV - skipping sex-specific LOOCV clocks (step 3).")
 }
+
+out_male <- readRDS("output/output_loocv_glmnet_males.rds")
+out_female <- readRDS("output/output_loocv_glmnet_females.rds")
 
 final_model_male <- readRDS("output/clock/clock_coef_male.rds")
 final_model_female <- readRDS("output/clock/clock_coef_female.rds")

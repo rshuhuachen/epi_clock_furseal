@@ -10,6 +10,8 @@ load(file = "data/metadata_corrected.RData")
 load(file = "output/clock/clock_coef_all.RData")
 samples     <- results_all$samples
 
+smlh_data <- left_join(meta[,c("SID", "uniqueID", "Sex")], smlh[,c("SampleID", "uniqueID", "sMLH_39msat")], by = c("SID" = "SampleID"))
+write.csv(smlh_data, file = "data/missing_smlh.csv", quote=F, row.names = F)
 #### sam data ####
 #~~ Add SAM index to the df with male counts per year
 sam <- read.table("data/newsam.1957.2007.seas.txt", header = T) %>%

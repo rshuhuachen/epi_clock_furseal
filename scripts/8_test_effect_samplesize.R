@@ -1,98 +1,84 @@
 # the male-specific clock performs better than the combined clock, yet the female-specific clock did not
 # is this due to variation in sample size?
 # packages
-pacman::p_load(data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4, nestedcv)
+pacman::p_load(data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2, lme4)
 
 # set theme
 source("scripts/theme_ggplot.R")
-
-# load filtered data
-
-load(file = "data/preprocessed/betas_filtered.RData")
-load(file = "output/preprocess/Probe_IDs_age_affected.RData")
-betas_filtered_onlysig <- subset(betas_filtered, Probe_ID %in% age_cpgs$probe_id)
-
-# metadata 
-load(file = "data/metadata_corrected.RData") 
+source("scripts/functions/function_loiocv_glmnet.R") # loocv_glmnet_clock, loiocv_glmnet_clock
+source("scripts/functions/function_bootstrap.R") # bootstrap_cpg_stability
+source("scripts/functions/clock_helpers.R") # helper functions (this pipeline)
 
 set.seed(1908)
 
-# x: matrix, rows = samples, cols = CpGs (use M-values or Betas) 
+## ---- Load data ----
+load("data/preprocessed/betas_filtered.RData")
+load("data/metadata_corrected.RData")
 
-# Samples = rows
-matrix <- as.data.frame(t(betas_filtered[,-1]))
+matrix <- as.data.frame(t(betas_filtered[, -1]))
 colnames(matrix) <- betas_filtered$Probe_ID
-samples <- meta[match(rownames(matrix), meta$SID), ]
 
-x <- as.matrix(matrix)
+all_data <- subset_samples(matrix, meta, ids = rownames(matrix))
+x <- all_data$x
+y <- all_data$y
 
-# y = chronological age (could consider a transformation)
-y <- as.numeric(samples$Age)
 
-### use own function LOOCV + impute 
-source("scripts/functions/function_loocv_glmnet.R")
+### first - performance male clock if n males = n females ####
 
-#### per sex ####
+male_ids   <- meta$SID[meta$Sex == "Male" & meta$SID != "AGP10195"]  # known outlier excluded
 
-males <- meta$SID[which(meta$Sex=="Male")]
-
-males_select <- sample(males, size = 50)
-matrix_male <- matrix %>%
-  filter(rownames(matrix) %in% males_select) #n = 50
-
-samples_male <- meta[match(rownames(matrix_male), meta$SID), ]
-
-x_male <- as.matrix(matrix_male)
-y_male <- as.numeric(samples_male$Age)
-
-#### cv per sex ####
-# male
-out_male <- loocv_glmnet_clock(x = x_male, y = y_male)
-save(out_male, file = "output/output_loocv_glmnet_males_50samples.RData")
-
-# MAE = 1.83, RMSE = 2.24, Pearson correlation = 0.86, R2 = 0.74, n = 174
-
-samples_male <- cbind(samples_male, pred_age = out_male$predictions)
-
-ggplot(samples_male, aes(x = Age, y = pred_age)) + geom_point(shape = 21, size = 3, fill = clrs[7],col = "black") + 
-  geom_smooth(method='lm', colour = clrs[10]) + 
-  labs(x = "Chronological age", y = "Epigenetic age")  -> plot_clock_male
-
-ggsave(plot_clock_male, file = "plots/plot_clock_out_males_50samples.png", width=12, height=10)
-
-# final model
-
-# choose best alpha and lambda
-final_alpha_male  <- median(out_male$best_alpha_per_sample)
-final_lambda_male <- median(out_male$best_lambda_per_sample)
-
-# impute on all data
-x_final_male <- x_male
-col_means_male <- colMeans(x_final_male, na.rm = TRUE)
-
-for (j in seq_len(ncol(x_final_male))) {
-  x_final_male[is.na(x_final_male[, j]), j] <- col_means_male[j]
+n_iter = 50
+out <- data.frame()
+for (i in n_iter){
+  sub_male_ids <- sample(male_ids, 49)
+  male_data   <- subset_samples(matrix, meta, sub_male_ids)
+  out_male   <- run_clock_cv(male_data$x, male_data$y, meta, method = "loocv", label = paste0("males_sub_", i))
+  performance <- data.frame(run = i, mae = out_male$mae, rmse = out_male$rmse, cor = out_male$cor, r2 = out_male$r2)
+  out <- rbind(out, performance)
 }
 
-# build final model
-final_model_male <- glmnet(x = x_final_male,
-                           y = y_male,
-                           alpha = final_alpha_male,
-                           lambda = final_lambda_male,
-                           standardize = T)
+#### second - iterate over samples sizes to map predictive power ####
 
-#extract coef
-coef_mat_male <- as.matrix(coef(final_model_male))
+## ============================================================
+## Run the sample size sweep
+## ============================================================
 
-coef_df_male <- data.frame(
-  CpG = rownames(coef_mat_male),
-  coefficient = coef_mat_male[, 1]
+sample_sizes <- c(20, 40, 60, 80, 100, 120)
+
+sample_size_results <- test_sample_size_effect(
+  matrix = matrix,
+  meta = meta,
+  sample_sizes = sample_sizes,
+  n_iter = 10,
+  seed = 1908
 )
 
-coef_df_male <- coef_df_male[coef_df_male$coefficient != 0, ]
-rownames(coef_df_male) <- NULL
-coef_df_male <- coef_df_male %>% mutate(coef_bi = as.factor(case_when(
-  coefficient > 0 ~ "positive",
-  coefficient < 0 ~ "negative"
-)))
-summary(coef_df_male$coef_bi)
+write.csv(sample_size_results, "output/sample_size_effect_loocv.csv", row.names = FALSE)
+
+## ============================================================
+## Plots
+## ============================================================
+
+plot_sample_size_effect(sample_size_results, metric = "mae",
+                        save_path = "plots/sample_size_effect_mae.png")
+plot_sample_size_effect(sample_size_results, metric = "rmse",
+                        save_path = "plots/sample_size_effect_rmse.png")
+plot_sample_size_effect(sample_size_results, metric = "cor",
+                        save_path = "plots/sample_size_effect_cor.png")
+plot_sample_size_effect(sample_size_results, metric = "r2",
+                        save_path = "plots/sample_size_effect_r2.png")
+
+## ---- Summary table (mean +/- SD per sample size) ----
+sample_size_summary <- sample_size_results %>%
+  group_by(sample_size) %>%
+  summarise(
+    n_iter    = n(),
+    mae_mean  = mean(mae),  mae_sd  = sd(mae),
+    rmse_mean = mean(rmse), rmse_sd = sd(rmse),
+    cor_mean  = mean(cor),  cor_sd  = sd(cor),
+    r2_mean   = mean(r2),   r2_sd   = sd(r2),
+    .groups = "drop"
+  )
+
+print(sample_size_summary)
+write.csv(sample_size_summary, "output/sample_size_effect_summary.csv", row.names = FALSE)
