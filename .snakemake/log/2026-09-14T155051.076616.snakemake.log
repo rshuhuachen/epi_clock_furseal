@@ -1,0 +1,89 @@
+Building DAG of jobs...
+Using shell: /bin/bash
+Provided cluster nodes: 5
+Job stats:
+job               count
+--------------  -------
+all                   1
+run_bayes_male        5
+total                 6
+
+Select jobs to execute...
+
+[Mon Sep 14 15:50:52 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_days_before.RData
+    log: logs/bayesmodel_male_days_before.log
+    jobid: 1
+    reason: Missing output files: output/fitness/bayes_male_days_before.RData
+    wildcards: par=days_before
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=<TBD>
+
+
+        Rscript --vanilla scripts/12_a_bayes_male_models.R days_before output/fitness/bayes_male_days_before.RData 1000000 500000 1000 &> logs/bayesmodel_male_days_before.log
+        
+Submitted job 1 with external jobid 'Submitted batch job 5601758'.
+
+[Mon Sep 14 15:54:01 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_age_first_repro.RData
+    log: logs/bayesmodel_male_age_first_repro.log
+    jobid: 3
+    reason: Missing output files: output/fitness/bayes_male_age_first_repro.RData
+    wildcards: par=age_first_repro
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=<TBD>
+
+
+        Rscript --vanilla scripts/12_a_bayes_male_models.R age_first_repro output/fitness/bayes_male_age_first_repro.RData 1000000 500000 1000 &> logs/bayesmodel_male_age_first_repro.log
+        
+Submitted job 3 with external jobid 'Submitted batch job 5601759'.
+
+[Mon Sep 14 15:54:01 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_neighbours_before.RData
+    log: logs/bayesmodel_male_neighbours_before.log
+    jobid: 4
+    reason: Missing output files: output/fitness/bayes_male_neighbours_before.RData
+    wildcards: par=neighbours_before
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=<TBD>
+
+
+        Rscript --vanilla scripts/12_a_bayes_male_models.R neighbours_before output/fitness/bayes_male_neighbours_before.RData 1000000 500000 1000 &> logs/bayesmodel_male_neighbours_before.log
+        
+Submitted job 4 with external jobid 'Submitted batch job 5601760'.
+
+[Mon Sep 14 15:54:02 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_years_before.RData
+    log: logs/bayesmodel_male_years_before.log
+    jobid: 2
+    reason: Missing output files: output/fitness/bayes_male_years_before.RData
+    wildcards: par=years_before
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=<TBD>
+
+
+        Rscript --vanilla scripts/12_a_bayes_male_models.R years_before output/fitness/bayes_male_years_before.RData 1000000 500000 1000 &> logs/bayesmodel_male_years_before.log
+        
+Submitted job 2 with external jobid 'Submitted batch job 5601761'.
+
+[Mon Sep 14 15:54:02 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_estrous_before.RData
+    log: logs/bayesmodel_male_estrous_before.log
+    jobid: 5
+    reason: Missing output files: output/fitness/bayes_male_estrous_before.RData
+    wildcards: par=estrous_before
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=<TBD>
+
+
+        Rscript --vanilla scripts/12_a_bayes_male_models.R estrous_before output/fitness/bayes_male_estrous_before.RData 1000000 500000 1000 &> logs/bayesmodel_male_estrous_before.log
+        
+Submitted job 5 with external jobid 'Submitted batch job 5601762'.
+Terminating processes on user request, this might take some time.
+No --cluster-cancel given. Will exit after finishing currently running jobs.
+Complete log: .snakemake/log/2026-09-14T155051.076616.snakemake.log

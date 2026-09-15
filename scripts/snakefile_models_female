@@ -1,0 +1,40 @@
+"""
+snakemake --snakefile scripts/snakefile_models_female -n 
+
+snakemake --jobs 5 --snakefile scripts/snakefile_models_female \
+    --latency-wait 30 \
+    -p \
+    --default-resources mem_mb=51200 \
+    --use-conda \
+    --rerun-triggers mtime \
+    --cluster '
+      sbatch \
+        --export=ALL \
+        -n {threads} \
+        -e logs/{name}.{jobid}.err \
+        -o logs/{name}.{jobid}.out \
+        --mem={resources.mem_mb} ' \
+        --jn mainmodels.{name}.{jobid}.sh \
+        --rerun-incomplete
+"""
+PARS=["pups_before","age_first_repro"]
+
+rule all:
+    input:
+        "scripts/12_b_bayes_female_models.R",
+        expand("output/fitness/bayes_female_{par}.RData", par=PARS)
+
+rule run_bayes_female:
+    input: 
+        rscript = "scripts/12_b_bayes_female_models.R"
+    output:
+        model = "output/fitness/bayes_female_{par}.RData"
+    log: "logs/bayesmodel_female_{par}.log"
+    params:
+        iter = 1000000,
+        burn = 500000,
+        thin = 1000
+    shell:
+        """
+        Rscript --vanilla {input.rscript} {wildcards.par} {output.model} {params.iter} {params.burn} {params.thin} &> {log}
+        """

@@ -1,0 +1,40 @@
+"""
+snakemake --snakefile scripts/snakefile_models_male -n 
+
+snakemake --jobs 5 --snakefile scripts/snakefile_models_male \
+    --latency-wait 30 \
+    -p \
+    --default-resources mem_mb=51200 \
+    --use-conda \
+    --rerun-triggers mtime \
+    --cluster '
+      sbatch \
+        --export=ALL \
+        -n {threads} \
+        -e logs/{name}.{jobid}.err \
+        -o logs/{name}.{jobid}.out \
+        --mem={resources.mem_mb} ' \
+        --jn mainmodels.{name}.{jobid}.sh \
+        --rerun-incomplete
+"""
+PARS=["days_before","years_before","age_first_repro","neighbours_before","estrous_before"]
+
+rule all:
+    input:
+        "scripts/12_a_bayes_male_models.R",
+        expand("output/fitness/bayes_male_{par}.RData", par=PARS)
+
+rule run_bayes_male:
+    input: 
+        rscript = "scripts/12_a_bayes_male_models.R"
+    output:
+        model = "output/fitness/bayes_male_{par}.RData"
+    log: "logs/bayesmodel_male_{par}.log"
+    params:
+        iter = 1000000,
+        burn = 500000,
+        thin = 1000
+    shell:
+        """
+        Rscript --vanilla {input.rscript} {wildcards.par} {output.model} {params.iter} {params.burn} {params.thin} &> {log}
+        """

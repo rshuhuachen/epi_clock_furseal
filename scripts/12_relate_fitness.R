@@ -1,15 +1,12 @@
 pacman::p_load(readxl, dplyr, data.table, tibble, ggplot2, lme4)
 fitness <- read_excel("data/fitness_data_epi_males[87].xlsx")
 effort <- read_excel("data/days_ashore_epi_males.xlsx")
-smlh <- read_excel("data/sMLH_msats_all_genotyped_individuals.xlsx")
+inbreeding <- fread("data/smlh_Froh.txt")
 
 source("scripts/theme_ggplot.R")
 source("scripts/functions/clock_helpers.R")
 
 load(file = "data/metadata_corrected.RData") 
-
-#smlh_data <- left_join(meta[,c("SID", "uniqueID", "Sex")], smlh[,c("SampleID", "uniqueID", "sMLH_39msat")], by = c("SID" = "SampleID"))
-#write.csv(smlh_data, file = "data/missing_smlh.csv", quote=F, row.names = F)
 
 #### Prep data #####
 #### SAM data ####
@@ -98,13 +95,13 @@ tenure <- left_join(tenure, sam, by = c("PupBirthyear" = "year")) # birthyear
 
 ## Estrous
 # number of females in estrous in a season in a male's territory
-estrous <- readxl::read_excel("data/n_oestrus_females_per_year_per_male.xlsx")
+estrous <- readxl::read_excel("data/n_estrous_females_per_year_per_male.xlsx")
 
 estrous_cum <- estrous %>%
   arrange(uniqueID, Season) %>%
   group_by(uniqueID) %>%
   mutate(
-    estrous_before = lag(cumsum(total_oestrus_females), default = 0)
+    estrous_before = lag(cumsum(total_estrous_females), default = 0)
   ) %>%
   ungroup()
 
@@ -123,6 +120,8 @@ neighbours_cum <- neighbours %>%
   ungroup()
 
 tenure <- left_join(tenure, neighbours_cum, by = c("uniqueID", "SamplingYear" = "Season"))
+
+## save file
 save(tenure, file = "output/tenure_data.RData")
 
 #### Prep female data ####
@@ -196,32 +195,35 @@ pups_per_mom <- pups_per_mom %>% mutate(age_cat = as.factor(case_when(Age == 0 ~
                                                                       Age > 0 ~ "adult")))
 
 
+# add froh
+pups_per_mom <- left_join(pups_per_mom, inbreeding[,c("SID", "sMLH_39msat", "Froh")], by = c("SID"))
+
+save(pups_per_mom, file = "output/pups_per_mom_data.RData")
+
 #### Pups ####
 
 pups <- subset(meta, Age == 0)
 pups <- left_join(pups[,c("SID", "Sex")], data_f[,c("PupTissueID", "PupWeight", "PupBirthyear")], by = c("SID" = "PupTissueID"))
-pups <- left_join(pups, samples[,c("SID", "pred_loocv", "residual_loocv")], by = "SID")
-
-save(pups, file = "output/pups_weight.RData")
 
 out_all <- readRDS("output/output_loocv_glmnet_allsamples.rds")
 out_all <- data.frame(sample_id = out_all$sample_id, predictions = out_all$predictions, observed = out_all$observed)
 out_all <- add_age_accel(out_all, "predictions", age_col = "observed")
 
 pups <- left_join(pups, out_all, by = c("SID" = "sample_id"))
+save(pups, file = "output/pups_weight.RData")
 
 #### Fitness models ####
 # male data = tenure
 # female data = pups_per_mom 
 
-#### effect of age on residual? ####
+##### effect of age on residual? ######
 summary(lm(residual_predictions ~ Age, data = tenure)) # older, lower residual
 summary(lm(residual_predictions ~ Age, data = pups_per_mom)) # older, lower residual
 
 ggplot(tenure, aes(x = Age, y = residual_predictions)) + geom_point() + geom_smooth(method='lm')
 ggplot(pups_per_mom, aes(x = Age, y = residual_predictions)) + geom_point() + geom_smooth(method='lm')
 
-#### is there an effect of SAM on the residuals? ####
+##### is there an effect of SAM on the residuals? ####
 
 summary(lm(residual_predictions ~ annual_mean, data = tenure)) #NS
 summary(lm(residual_predictions ~ detrended_annual_mean, data = tenure)) #NS
@@ -235,7 +237,20 @@ summary(lm(residual_predictions ~ mean_dSAM_before_sampling, data = tenure)) #NS
 summary(lm(residual_predictions ~ mean_SAM_before_sampling, data = pups_per_mom)) #NS
 summary(lm(residual_predictions ~ mean_dSAM_before_sampling, data = pups_per_mom)) #NS
 
-#### male models ####
+##### is there an effect of inbreeding on the residuals? ####
+
+summary(lm(residual_predictions ~ sMLH_39msat, data = tenure)) # ns
+summary(lm(residual_predictions ~ Froh, data = pups_per_mom)) # ns
+
+# combined?
+tenure$Sex <- "Male"
+pups_per_mom$Sex <- "Female"
+inbreeding2 <- rbind(tenure[,c("SID", "residual_predictions", "sMLH_39msat", "Sex", "Age")],
+                     pups_per_mom[,c("SID", "residual_predictions", "sMLH_39msat", "Sex", "Age")])
+
+summary(lm(residual_predictions ~ sMLH_39msat + Sex + Age, data = inbreeding2)) # ns
+
+##### male models ####
 ggplot(tenure, aes(x = residual_predictions)) + geom_histogram() #pretty normal distribution
 
 # days onshore
@@ -276,7 +291,7 @@ plot_males
 
 ggsave(plot_males, file = "plots/fitness/male_estrous_residual.png", width=8, height = 6)
 
-#### female models ###
+##### female models ###
 # model
 ggplot(pups_per_mom, aes(x = residual_loocv)) + geom_histogram()
 
@@ -297,31 +312,6 @@ ggplot(predict_f, aes(x = afr_adj, y = pred_resid)) +
 
 ggsave(plot_females, file = "plots/fitness/female_AFR_residual.png", width=8, height = 6)
 
-### Inbreeding models ####
-pups_per_mom <- left_join(pups_per_mom, smlh, by = c("SID" = "SampleID"))
-summary(lmerTest::lmer(residual_loocv ~ sMLH_9msat + detrended_annual_mean + Age + (1|birthyear), data = pups_per_mom))
-save(pups_per_mom, file = "output/pups_per_mom.RData")
-
-summary(lmerTest::lmer(residual_loocv ~ sMLH_9msat + mean_SAM_before_sampling + Age + (1|birthyear), data = pups_per_mom))
-summary(lmerTest::lmer(residual_loocv ~ sMLH_9msat*mean_SAM_before_sampling + Age + (1|birthyear), data = pups_per_mom))
-
-
 ##### pup models ####
 
 summary(lm(residual_predictions ~ PupWeight + Sex, data = pups)) # NS
-
-### model inbreeding both for males and females ####
-#inbreeding
-
-pups_per_mom$SamplingYear = pups_per_mom$year
-tenure$Sex <- "Male"
-pups_per_mom$Sex <- "Female"
-inbreeding2 <- rbind(tenure[,c("SID", "residual_loocv", "SamplingYear", "sMLH_9msat", "sMLH_39msat", "Sex", "Age", "detrended_annual_mean", "mean_SAM_before_sampling")],
-                    pups_per_mom[,c("SID", "residual_loocv", "SamplingYear", "sMLH_9msat", "sMLH_39msat", "Sex", "Age", "detrended_annual_mean", "mean_SAM_before_sampling")])
-
-summary(lmerTest::lmer(residual_loocv ~ sMLH_39msat + Sex + detrended_annual_mean+ Age+ (1|SamplingYear), data = inbreeding)) # NS
-summary(lmerTest::lmer(residual_loocv ~ sMLH_9msat + Sex + detrended_annual_mean+Age+(1|SamplingYear), data = inbreeding)) # NS
-ggplot(inbreeding, aes(x = sMLH_39msat, y = residual_loocv)) + geom_smooth(method='lm') + geom_point()
-
-summary(lmerTest::lmer(residual_loocv ~ sMLH_39msat + Sex + mean_SAM_before_sampling+ Age+ (1|SamplingYear), data = inbreeding)) # NS
-

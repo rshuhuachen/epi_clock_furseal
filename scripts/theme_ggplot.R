@@ -19,7 +19,7 @@ theme_set(theme_classic() + theme(title = element_text(size=18),
 pacman::p_load(viridis, prismatic, ggsci)
 clrs <- viridis::inferno(n = 16) %>% color()
 clrs2 <- viridis::turbo(n = 16) %>% color()
-palette <- colorBlindness::paletteMartin
+palette <- as.vector(colorBlindness::paletteMartin)
 
 clrs_sex <- c(clrs[5], clrs[13])
 clrs_batch <- as.vector(c(palette["Black"], palette["RedBerry"]))

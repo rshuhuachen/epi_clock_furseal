@@ -1,0 +1,44 @@
+Building DAG of jobs...
+Using shell: /bin/bash
+Provided cluster nodes: 5
+Job stats:
+job                 count
+----------------  -------
+all                     1
+run_bayes_female        2
+total                   3
+
+Select jobs to execute...
+
+[Mon Sep 14 15:52:26 2026]
+rule run_bayes_female:
+    input: scripts/12_b_bayes_female_models.R
+    output: output/fitness/bayes_female_pups_before.RData
+    log: logs/bayesmodel_female_pups_before.log
+    jobid: 1
+    reason: Missing output files: output/fitness/bayes_female_pups_before.RData
+    wildcards: par=pups_before
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=<TBD>
+
+
+        Rscript --vanilla scripts/12_b_bayes_female_models.R pups_before output/fitness/bayes_female_pups_before.RData 1000000 500000 1000 &> logs/bayesmodel_female_pups_before.log
+        
+Submitted job 1 with external jobid 'Submitted batch job 5601756'.
+
+[Mon Sep 14 15:53:59 2026]
+rule run_bayes_female:
+    input: scripts/12_b_bayes_female_models.R
+    output: output/fitness/bayes_female_age_first_repro.RData
+    log: logs/bayesmodel_female_age_first_repro.log
+    jobid: 2
+    reason: Missing output files: output/fitness/bayes_female_age_first_repro.RData
+    wildcards: par=age_first_repro
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=<TBD>
+
+
+        Rscript --vanilla scripts/12_b_bayes_female_models.R age_first_repro output/fitness/bayes_female_age_first_repro.RData 1000000 500000 1000 &> logs/bayesmodel_female_age_first_repro.log
+        
+Submitted job 2 with external jobid 'Submitted batch job 5601757'.
+Terminating processes on user request, this might take some time.
+No --cluster-cancel given. Will exit after finishing currently running jobs.
+Complete log: .snakemake/log/2026-09-14T155225.398920.snakemake.log
