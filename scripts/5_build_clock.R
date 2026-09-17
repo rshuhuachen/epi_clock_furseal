@@ -51,6 +51,16 @@ best_method <- results_all$best_method
 core_cpgs <- results_all$core_cpgs
 
 ## ---- Sex effect on residuals (all-CpG clock) ----
+
+ggplot(samples, aes(x = Age, y = pred_loocv, col = Sex, fill = Sex)) + 
+  geom_point(size = 2, shape = 21) + 
+  geom_abline(intercept=0, slope=1, linetype="dotted", col = "red") + 
+  scale_fill_manual(values=c(clrs_female_male))+
+  scale_color_manual(values=c(clrs_female_male)) + 
+  labs(x = "Chronological age", y = "Epigenetic age") -> plot_clock_loocv
+
+ggsave(plot_clock_loocv, file = "plots/main/plots_clock.png", width = 10, height=10)
+
 print(summary(lm(residual_loocv ~ Sex, data = samples)))
 print(summary(lm(residual_loocv ~ Sex + Age, data = samples)))
 

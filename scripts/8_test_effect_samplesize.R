@@ -29,13 +29,15 @@ male_ids   <- meta$SID[meta$Sex == "Male" & meta$SID != "AGP10195"]  # known out
 
 n_iter = 50
 out <- data.frame()
-for (i in n_iter){
+for (i in 1:n_iter){
   sub_male_ids <- sample(male_ids, 49)
   male_data   <- subset_samples(matrix, meta, sub_male_ids)
   out_male   <- run_clock_cv(male_data$x, male_data$y, meta, method = "loocv", label = paste0("males_sub_", i))
   performance <- data.frame(run = i, mae = out_male$mae, rmse = out_male$rmse, cor = out_male$cor, r2 = out_male$r2)
   out <- rbind(out, performance)
 }
+
+out
 
 #### second - iterate over samples sizes to map predictive power ####
 
