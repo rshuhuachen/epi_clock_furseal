@@ -59,7 +59,7 @@ ggplot(samples, aes(x = Age, y = pred_loocv, col = Sex, fill = Sex)) +
   scale_color_manual(values=c(clrs_female_male)) + 
   labs(x = "Chronological age", y = "Epigenetic age") -> plot_clock_loocv
 
-ggsave(plot_clock_loocv, file = "plots/main/plots_clock.png", width = 10, height=8)
+ggsave(plot_clock_loocv, file = "plots/main/plots_clock.png", width = 8, height=6)
 
 print(summary(lm(residual_loocv ~ Sex, data = samples)))
 print(summary(lm(residual_loocv ~ Sex + Age, data = samples)))
