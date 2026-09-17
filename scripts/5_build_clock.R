@@ -54,10 +54,12 @@ core_cpgs <- results_all$core_cpgs
 
 ggplot(samples, aes(x = Age, y = pred_loocv, col = Sex, fill = Sex)) + 
   geom_point(size = 2, shape = 21) + 
-  geom_abline(intercept=0, slope=1, linetype="dotted", col = "red") + 
+  geom_abline(intercept=0, slope=1, col = "red", linewidth = 0.8) + 
+  geom_smooth(method='lm', se=FALSE, linewidth=0.8)+
   scale_fill_manual(values=c(clrs_female_male))+
   scale_color_manual(values=c(clrs_female_male)) + 
   labs(x = "Chronological age", y = "Epigenetic age") -> plot_clock_loocv
+plot_clock_loocv
 
 ggsave(plot_clock_loocv, file = "plots/main/plots_clock.png", width = 8, height=6)
 
