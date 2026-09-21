@@ -44,13 +44,18 @@ out
 ## ============================================================
 ## Run the sample size sweep
 ## ============================================================
+male_ids   <- meta$SID[meta$Sex == "Male" & meta$SID != "AGP10195"]  # known outlier excluded
+female_ids <- meta$SID[meta$Sex == "Female"]
 
-sample_sizes <- c(20, 40, 60, 80, 100, 120)
+matrix_f <- matrix[rownames(matrix) %in% female_ids, , drop = FALSE]
+matrix_m <- matrix[rownames(matrix) %in% male_ids, , drop = FALSE]
 
-sample_size_results <- test_sample_size_effect(
-  matrix = matrix,
+sample_sizes_f <- c(10,20, 30, 40)
+
+sample_size_results_f <- test_sample_size_effect(
+  matrix = matrix_f,
   meta = meta,
-  sample_sizes = sample_sizes,
+  sample_sizes = sample_sizes_f,
   n_iter = 10,
   seed = 1908
 )

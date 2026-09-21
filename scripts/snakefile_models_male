@@ -22,6 +22,8 @@ PARS=["days_before","years_before","age_first_repro","neighbours_before","estrou
 rule all:
     input:
         "scripts/12_a_bayes_male_models.R",
+        "scripts/12_c_bayes_male_models_combined.R",
+        "output/fitness/bayes_male_combined.RData",
         expand("output/fitness/bayes_male_{par}.RData", par=PARS)
 
 rule run_bayes_male:
@@ -38,3 +40,18 @@ rule run_bayes_male:
         """
         Rscript --vanilla {input.rscript} {wildcards.par} {output.model} {params.iter} {params.burn} {params.thin} &> {log}
         """
+
+rule run_bayes_male_all:
+    input: 
+        rscript = "scripts/12_c_bayes_male_models_combined.R"
+    output:
+        model = "output/fitness/bayes_male_combined.RData"
+    log: "logs/bayesmodel_male_combined.log"
+    params:
+        iter = 1000000,
+        burn = 500000,
+        thin = 1000
+    shell:
+        """
+        Rscript --vanilla {input.rscript} {output.model} {params.iter} {params.burn} {params.thin} &> {log}
+        """        

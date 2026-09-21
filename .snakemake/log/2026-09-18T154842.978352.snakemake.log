@@ -1,0 +1,41 @@
+Building DAG of jobs...
+Using shell: /bin/bash
+Provided cores: 5
+Rules claiming more threads will be scaled down.
+Job stats:
+job                   count
+------------------  -------
+all                       1
+run_bayes_male_all        1
+total                     2
+
+Select jobs to execute...
+
+[Fri Sep 18 15:48:43 2026]
+rule run_bayes_male_all:
+    input: scripts/12_c_bayes_male_models_combined.R
+    output: output/fitness/bayes_male_combined.RData
+    log: logs/bayesmodel_male_combined.log
+    jobid: 1
+    reason: Missing output files: output/fitness/bayes_male_combined.RData
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=/tmp
+
+
+        Rscript --vanilla scripts/12_c_bayes_male_models_combined.R output/fitness/bayes_male_combined.RData 1000000 500000 1000 &> logs/bayesmodel_male_combined.log
+        
+[Fri Sep 18 15:57:24 2026]
+Finished job 1.
+1 of 2 steps (50%) done
+Select jobs to execute...
+
+[Fri Sep 18 15:57:24 2026]
+localrule all:
+    input: scripts/12_a_bayes_male_models.R, scripts/12_c_bayes_male_models_combined.R, output/fitness/bayes_male_combined.RData, output/fitness/bayes_male_days_before.RData, output/fitness/bayes_male_years_before.RData, output/fitness/bayes_male_age_first_repro.RData, output/fitness/bayes_male_neighbours_before.RData, output/fitness/bayes_male_estrous_before.RData
+    jobid: 0
+    reason: Input files updated by another job: output/fitness/bayes_male_combined.RData
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=/tmp
+
+[Fri Sep 18 15:57:24 2026]
+Finished job 0.
+2 of 2 steps (100%) done
+Complete log: .snakemake/log/2026-09-18T154842.978352.snakemake.log

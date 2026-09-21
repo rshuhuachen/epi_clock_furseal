@@ -222,7 +222,16 @@ data <- left_join(out_lmer, probes, by = c("probe_id" = "probe"))
 
 sig_sex <- subset(data, sig_sex == "sig")
 genes_sig_sex <- subset(sig_sex, similar != "Unannotated" & !is.na(similar))
+
+sig_age <- subset(data, sig_age == "sig")
+genes_sig_age <- subset(sig_age, similar != "Unannotated" & !is.na(similar))
+
+sig_inter <- subset(data, sig_age_inter == "sig")
+genes_sig_inter <- subset(sig_inter, similar != "Unannotated" & !is.na(similar))
+
 write.csv(unique(genes_sig_sex$similar), file = "output/sex/genes_sig_sex.csv", quote=F, row.names = F)
+write.csv(unique(genes_sig_age$similar), file = "output/sex/genes_sig_age.csv", quote=F, row.names = F)
+write.csv(unique(genes_sig_inter$similar), file = "output/sex/genes_sig_inter.csv", quote=F, row.names = F)
 
 genes_all <- subset(data, similar != "Unannotated" & !is.na(similar))
 write.csv(unique(genes_all$similar), file = "output/sex/genes_all.csv", quote=F, row.names = F)

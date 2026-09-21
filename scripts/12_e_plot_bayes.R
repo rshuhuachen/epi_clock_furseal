@@ -173,4 +173,22 @@ cowplot::plot_grid(main_m, main_f,
                    align = "hv", axis = "lb") -> main_fitness
 
 ggsave(main_fitness, file = "plots/main/main_fitness.png", width = 12, height = 10)
-ggsave(sup_m, file = "plots/sup/sup_male_fitness.png", width = 12, height = 8)
+ggsave(sup_m, file = "plots/sup_male_fitness.png", width = 12, height = 8)
+
+
+
+#### combined models #####
+load("output/fitness/bayes_female_combined.RData")
+brm_f_combined <- brm_out
+
+summary(brm_f_combined)
+mcmc_areas_ridges(brm_f_combined, pars = c("b_pups_before", "b_age_first_repro", "b_Age", "b_mean_SAM_before_sampling",
+                                    "b_Froh"), prob = 0.95, prob_outer = 1)
+
+load("output/fitness/bayes_male_combined.RData")
+brm_m_combined <- brm_out
+
+summary(brm_m_combined)
+mcmc_areas(brm_m_combined, pars = c("b_estrous_before", "b_age_first_repro", "b_Age", "b_mean_SAM_before_sampling",
+                                    "b_sMLH_39msat"), prob = 0.95, prob_outer = 1)
+

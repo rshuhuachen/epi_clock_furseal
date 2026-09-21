@@ -1,0 +1,40 @@
+Building DAG of jobs...
+Using shell: /bin/bash
+Provided cores: 5
+Rules claiming more threads will be scaled down.
+Job stats:
+job                   count
+------------------  -------
+all                       1
+run_bayes_male_all        1
+total                     2
+
+Select jobs to execute...
+
+[Fri Sep 18 15:44:51 2026]
+rule run_bayes_male_all:
+    input: scripts/12_c_bayes_male_models_combined.R
+    output: output/fitness/bayes_male_combined.RData
+    log: logs/bayesmodel_male_combined.log
+    jobid: 1
+    reason: Missing output files: output/fitness/bayes_male_combined.RData
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=/tmp
+
+
+        Rscript --vanilla scripts/12_c_bayes_male_models_combined.R output/fitness/bayes_male_combined.RData 1000000 500000 1000 &> logs/bayesmodel_male_combined.log
+        
+[Fri Sep 18 15:46:59 2026]
+Error in rule run_bayes_male_all:
+    jobid: 1
+    input: scripts/12_c_bayes_male_models_combined.R
+    output: output/fitness/bayes_male_combined.RData
+    log: logs/bayesmodel_male_combined.log (check log file(s) for error details)
+    shell:
+        
+        Rscript --vanilla scripts/12_c_bayes_male_models_combined.R output/fitness/bayes_male_combined.RData 1000000 500000 1000 &> logs/bayesmodel_male_combined.log
+        
+        (one of the commands exited with non-zero exit code; note that snakemake uses bash strict mode!)
+
+Shutting down, this might take some time.
+Exiting because a job execution failed. Look above for error message
+Complete log: .snakemake/log/2026-09-18T154451.106880.snakemake.log

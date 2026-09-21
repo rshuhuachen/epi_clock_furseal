@@ -1,0 +1,25 @@
+Building DAG of jobs...
+Using shell: /bin/bash
+Provided cores: 8
+Rules claiming more threads will be scaled down.
+Job stats:
+job                 count
+----------------  -------
+all                     1
+run_bayes_female        2
+total                   3
+
+Select jobs to execute...
+
+[Fri Sep 18 15:40:44 2026]
+rule run_bayes_female:
+    input: scripts/12_b_bayes_female_models.R
+    output: output/fitness/bayes_female_pups_before.RData
+    log: logs/bayesmodel_female_pups_before.log
+    jobid: 1
+    reason: Updated input files: scripts/12_b_bayes_female_models.R
+    wildcards: par=pups_before
+    resources: tmpdir=/tmp
+
+Terminating processes on user request, this might take some time.
+Complete log: .snakemake/log/2026-09-18T154043.800218.snakemake.log

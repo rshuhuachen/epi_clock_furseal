@@ -77,6 +77,7 @@ out_male <- data.frame(sample_id = out_male$sample_id, predictions = out_male$pr
 out_male <- add_age_accel(out_male, "predictions", age_col = "observed")
 
 tenure <- left_join(tenure, out_male, by = c("SID" = "sample_id"))
+tenure$year_first_repro <- tenure$PupBirthyear + tenure$age_first_repro
 
 # also calculate average sam in past years
 tenure <- tenure %>%
@@ -88,6 +89,10 @@ tenure <- tenure %>%
     ),
     mean_SAM_before_sampling = mean(
       sam$annual_mean[sam$year < SamplingYear & sam$year >= PupBirthyear],
+      na.rm = TRUE
+    ),
+    mean_dSAM_before_repro = mean(
+      sam$detrended_annual_mean[sam$year < year_first_repro & sam$year >= PupBirthyear],
       na.rm = TRUE
     )) %>%  ungroup()
 
@@ -177,6 +182,7 @@ pups_per_mom <- left_join(pups_cum, out_female, by = c("SID" = "sample_id"))
 
 # merge with sam
 pups_per_mom <- left_join(pups_per_mom, sam, by = c("birthyear" = "year")) # birthyear
+pups_per_mom$year_first_repro <- pups_per_mom$birthyear + pups_per_mom$age_first_repro
 
 # sam
 pups_per_mom <- pups_per_mom %>%
@@ -188,6 +194,10 @@ pups_per_mom <- pups_per_mom %>%
     ),
     mean_SAM_before_sampling = mean(
       sam$annual_mean[sam$year < year & sam$year >= birthyear],
+      na.rm = TRUE
+    ),
+    mean_dSAM_before_repro = mean(
+      sam$detrended_annual_mean[sam$year < year_first_repro & sam$year >= birthyear],
       na.rm = TRUE
     )) %>%  ungroup()
 
@@ -215,6 +225,11 @@ save(pups, file = "output/pups_weight.RData")
 #### Fitness models ####
 # male data = tenure
 # female data = pups_per_mom 
+
+# load fitness data
+load("output/pups_per_mom_data.RData")
+load("output/tenure_data.RData")
+load("output/pups_weight.RData")
 
 ##### effect of age on residual? ######
 summary(lm(residual_predictions ~ Age, data = tenure)) # older, lower residual
@@ -270,6 +285,14 @@ summary(lm(residual_predictions ~ neighbours_before + Age, data = tenure)) # ns
 # estrous
 summary(lm(residual_predictions ~ estrous_before + Age, data = tenure)) # positive tendency (p = 0.07)
 
+# combine in model
+cor.test(tenure$years_before, tenure$days_before) # highly correlated
+cor.test(tenure$years_before, tenure$estrous_before) # not correlated
+cor.test(tenure$days_before, tenure$estrous_before) # correlated
+cor.test(tenure$estrous_before, tenure$age_first_repro) # not correlated
+summary(lm(residual_predictions ~ estrous_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = tenure)) # positive tendency (p = 0.07)
+summary(lm(residual_predictions ~ days_before + age_first_repro + Age, data = tenure)) # days before p = 0.04
+
 # plot
 predict <- subset(tenure, !is.na(residual_predictions))
 predict$fitted_residual_loocv <- predict(m_males_days)
@@ -295,9 +318,28 @@ ggsave(plot_males, file = "plots/fitness/male_estrous_residual.png", width=8, he
 # model
 ggplot(pups_per_mom, aes(x = residual_loocv)) + geom_histogram()
 
+# pups before 
 summary(lm(residual_predictions ~ pups_before + Age, data = pups_per_mom)) # NS
+
+# age first repro
 m_age_first_repro_f <- lm(residual_predictions ~ age_first_repro + Age, data = pups_per_mom) # sig
 summary(m_age_first_repro_f)
+
+# combined
+cor.test(pups_per_mom$pups_before, pups_per_mom$age_first_repro) # not related
+summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + Froh, data = pups_per_mom)) # both very sig
+
+# higher age, higher EAA? because of stress early in life?
+summary(lm(residual_predictions ~ mean_SAM_before_repro, data = tenure)) #borderline sig
+summary(lm(residual_predictions ~ mean_SAM_before_repro, data = pups_per_mom)) #sig!
+
+#mod <- (lm(age_first_repro ~ mean_SAM_before_repro, data = pups_per_mom))
+#plot(residuals(mod))
+
+#ggplot(pups_per_mom, aes(x = mean_SAM_before_repro, y = age_first_repro)) + geom_point() 
+
+#summary(lmerTest::lmer(age_first_repro ~ mean_dSAM_before_repro + (1|birthyear), data = pups_per_mom))
+#summary(lmerTest::lmer(age_first_repro ~ mean_dSAM_before_repro + (1|PupBirthyear), data = tenure))
 
 # plot fitted values
 predict_f <- subset(pups_per_mom, !is.na(residual_predictions) & !is.na(age_first_repro))

@@ -15,7 +15,7 @@ par <- as.character(par)
 load("output/pups_per_mom_data.RData")
 #### model ####
 formula <- formula(paste0("residual_predictions ~ ", par, " + Age"))
-brm_out <- brm(formula, 
+brm_out <- brm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + Froh, 
                data = pups_per_mom,
                family = "Gaussian",
                prior = prior(normal(0,1), class = b),
