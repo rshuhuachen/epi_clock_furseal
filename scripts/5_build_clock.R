@@ -63,11 +63,8 @@ plot_clock_loocv
 
 ggsave(plot_clock_loocv, file = "plots/main/plots_clock.png", width = 8, height=6)
 
-print(summary(lm(residual_loocv ~ Sex, data = samples)))
-print(summary(lm(residual_loocv ~ Sex + Age, data = samples)))
-
-print(summary(lm(residual_loiocv ~ Sex, data = samples)))
-print(summary(lm(residual_loiocv ~ Sex + Age, data = samples)))
+print(summary(lm(abs(residual_loocv) ~ Sex, data = samples)))
+print(summary(lm(abs(residual_loocv) ~ Sex + Age, data = samples)))
 
 out_all <- readRDS("output/output_loocv_glmnet_allsamples.rds")
 
@@ -162,6 +159,9 @@ out_female <- readRDS("output/output_loocv_glmnet_females.rds")
 
 final_model_male <- readRDS("output/clock/clock_coef_male.rds")
 final_model_female <- readRDS("output/clock/clock_coef_female.rds")
+
+boot_male <- readRDS("output/bootstrap_males.rds")
+boot_female <- readRDS("output/bootstrap_females.rds")
 
 # calculate residuals
 model_males <- lm(pred_age ~ Age, data = male_data$samples, na.action = na.exclude)

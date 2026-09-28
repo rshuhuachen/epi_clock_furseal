@@ -255,7 +255,28 @@ summary(lm(residual_predictions ~ mean_dSAM_before_sampling, data = pups_per_mom
 ##### is there an effect of inbreeding on the residuals? ####
 
 summary(lm(residual_predictions ~ sMLH_39msat, data = tenure)) # ns
+
 summary(lm(residual_predictions ~ Froh, data = pups_per_mom)) # ns
+
+# bayesian
+
+brm_inbreeding_m <- brm(residual_predictions ~ sMLH_39msat, 
+                        data = tenure,
+                        family = "Gaussian",
+                        prior = prior(normal(0,1), class = b),
+                        cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
+                        iter = iter, thin = thin, warmup = warm, seed = 1908)
+
+save(brm_inbreeding_m, file = "fitness/brm_inbreeding_m.RData")
+brm_inbreeding_f <- brm(residual_predictions ~ Froh, 
+                        data = pups_per_mom,
+                        family = "Gaussian",
+                        prior = prior(normal(0,1), class = b),
+                        cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
+                        iter = iter, thin = thin, warmup = warm, seed = 1908)
+
+save(brm_inbreeding_f, file = "fitness/brm_inbreeding_f.RData")
+
 
 # combined?
 tenure$Sex <- "Male"
@@ -328,10 +349,23 @@ summary(m_age_first_repro_f)
 # combined
 cor.test(pups_per_mom$pups_before, pups_per_mom$age_first_repro) # not related
 summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + Froh, data = pups_per_mom)) # both very sig
+summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = pups_per_mom)) # both very sig
+summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling, data = pups_per_mom)) # both very sig
 
 # higher age, higher EAA? because of stress early in life?
 summary(lm(residual_predictions ~ mean_SAM_before_repro, data = tenure)) #borderline sig
 summary(lm(residual_predictions ~ mean_SAM_before_repro, data = pups_per_mom)) #sig!
+
+cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$Froh)
+
+cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$pups_before)
+cor.test(pups_per_mom$Froh, pups_per_mom$pups_before)
+
+cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$age_first_repro)
+cor.test(pups_per_mom$Froh, pups_per_mom$age_first_repro)
+
+cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$Age)
+cor.test(pups_per_mom$Froh, pups_per_mom$Age)
 
 #mod <- (lm(age_first_repro ~ mean_SAM_before_repro, data = pups_per_mom))
 #plot(residuals(mod))

@@ -34,6 +34,7 @@ ggplot(subset(prop_cpg, !is.na(chr_nr)), aes(x = chr_nr, y = prop)) + geom_col()
 prop_sig_plot
 ggsave(prop_sig_plot, filename="plots/plot_sig_sex_per_chr.png", width=12,height=10)
 
+
 ### investigate sex-sinked cpgs with interaction####
 sig_inter <- subset(data, sig_inter == "sig")
 prop_cpg_inter <- as.data.frame(summary(as.factor(sig_inter$Human.CHR)))

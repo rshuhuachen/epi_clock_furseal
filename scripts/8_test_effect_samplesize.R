@@ -27,10 +27,12 @@ y <- all_data$y
 
 male_ids   <- meta$SID[meta$Sex == "Male" & meta$SID != "AGP10195"]  # known outlier excluded
 
+random_nr <- sample(1:1000, 50, replace=T)
 n_iter = 50
 out <- data.frame()
 for (i in 1:n_iter){
-  sub_male_ids <- sample(male_ids, 49)
+  set.seed(random_nr[i])
+  sub_male_ids <- sample(male_ids, 49, replace = T)
   male_data   <- subset_samples(matrix, meta, sub_male_ids)
   out_male   <- run_clock_cv(male_data$x, male_data$y, meta, method = "loocv", label = paste0("males_sub_", i))
   performance <- data.frame(run = i, mae = out_male$mae, rmse = out_male$rmse, cor = out_male$cor, r2 = out_male$r2)
@@ -51,14 +53,39 @@ matrix_f <- matrix[rownames(matrix) %in% female_ids, , drop = FALSE]
 matrix_m <- matrix[rownames(matrix) %in% male_ids, , drop = FALSE]
 
 sample_sizes_f <- c(10,20, 30, 40)
+list_random_f <- list()
+for (i in sample_sizes_f){
+  female_subset <- subset_samples(matrix, meta, sample(female_ids, i))
+  out_female_subset <- run_clock_cv(female_subset$x, female_subset$y, meta, method = "loocv", label = paste0("females_", i))
+  list_random_f[[i]] <- out_female_subset
+}
 
-sample_size_results_f <- test_sample_size_effect(
-  matrix = matrix_f,
-  meta = meta,
-  sample_sizes = sample_sizes_f,
-  n_iter = 10,
-  seed = 1908
-)
+sum_f <- data.frame(n = sample_sizes_f,
+                  mae = c(list_random_f[[10]]$mae,
+                              list_random_f[[20]]$mae,
+                              list_random_f[[30]]$mae,
+                              list_random_f[[40]]$mae),
+                  rmse = c(list_random_f[[10]]$rmse,
+                           list_random_f[[20]]$rmse,
+                           list_random_f[[30]]$rmse,
+                           list_random_f[[40]]$rmse),
+                  cor = c(list_random_f[[10]]$cor,
+                           list_random_f[[20]]$cor,
+                           list_random_f[[30]]$cor,
+                           list_random_f[[40]]$cor),
+                  r2 = c(list_random_f[[10]]$r2,
+                          list_random_f[[20]]$r2,
+                          list_random_f[[30]]$r2,
+                          list_random_f[[40]]$r2))
+
+
+
+male_random_10 <- subset_samples(matrix, meta, sample(male_ids, 10))
+female_random_10 <- subset_samples(matrix, meta, sample(female_ids, 10))
+
+out_male_10   <- run_clock_cv(male_data$x, male_data$y, meta, method = "loocv", label = "males")
+out_female <- run_clock_cv(female_data$x, female_data$y, meta, method = "loocv", label = "females")
+
 
 write.csv(sample_size_results, "output/sample_size_effect_loocv.csv", row.names = FALSE)
 

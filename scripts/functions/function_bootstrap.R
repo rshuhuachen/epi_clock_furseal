@@ -1,57 +1,38 @@
 library(glmnet)
 
-bootstrap_cpg_stability <- function(
-    x,
-    y,
-    alpha,
-    lambda,
-    n_boot = 500,
-    seed = 123
-) {
+bootstrap_cpg_stability <- function(x, y, alpha, lambda, n_boot = 500, seed = 123) {
   
   set.seed(seed)
+  
   n <- nrow(x)
   p <- ncol(x)
+  cpg_names <- colnames(x)
   
-  # Storage matrix: bootstraps × CpGs (0/1)
-  selected_mat <- matrix(0, nrow = n_boot, ncol = p)
-  colnames(selected_mat) <- colnames(x)
+  selected <- matrix(0, nrow = n_boot, ncol = p, dimnames = list(NULL, cpg_names))
   
   for (b in seq_len(n_boot)) {
     
-    # --- 1. Bootstrap resampling ---
-    idx <- sample(seq_len(n), replace = TRUE)
-    x_boot <- x[idx, , drop = FALSE]
-    y_boot <- y[idx]
+    boot_idx <- sample(seq_len(n), size = n, replace = TRUE)
+    x_boot <- x[boot_idx, , drop = FALSE]
+    y_boot <- y[boot_idx]
     
-    # --- 2. Mean imputation (within bootstrap sample) ---
-    col_means <- colMeans(x_boot, na.rm = TRUE)
-    for (j in seq_len(p)) {
-      x_boot[is.na(x_boot[, j]), j] <- col_means[j]
+    # impute NAs using this bootstrap sample's own training means, same
+    # approach used elsewhere in the pipeline (see impute_mean() in
+    # clock_helpers.R) - avoids leaking information from the full dataset
+    means <- colMeans(x_boot, na.rm = TRUE)
+    for (j in seq_len(ncol(x_boot))) {
+      x_boot[is.na(x_boot[, j]), j] <- means[j]
     }
     
-    # --- 3. Fit elastic net ---
-    fit <- glmnet(
-      x_boot,
-      y_boot,
-      alpha = alpha,
-      lambda = lambda,
-      standardize = TRUE
-    )
+    fit <- glmnet(x_boot, y_boot, alpha = alpha, lambda = lambda, standardize = TRUE)
     
-    # --- 4. Record selected CpGs ---
-    coef_vec <- as.vector(coef(fit))[-1]  # remove intercept
-    selected_mat[b, coef_vec != 0] <- 1
+    coefs <- as.matrix(coef(fit))[-1, 1]  # drop intercept row
+    selected[b, ] <- as.numeric(coefs != 0)
   }
   
-  # --- 5. Stability score ---
-  stability <- colMeans(selected_mat)
-  
-  stability_df <- data.frame(
-    CpG = names(stability),
-    stability = stability
-  ) |>
-    dplyr::arrange(desc(stability))
-  
-  return(stability_df)
+  data.frame(
+    CpG = cpg_names,
+    stability = colMeans(selected),
+    row.names = NULL
+  )
 }

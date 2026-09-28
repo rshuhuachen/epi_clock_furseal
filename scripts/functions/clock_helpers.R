@@ -19,7 +19,7 @@ subset_samples <- function(matrix, meta, ids) {
 }
 
 # -----------------------------------------------------------
-# 2. Mean imputation (training-only, or train+test pair)
+# 2. Mean imputation 
 # -----------------------------------------------------------
 impute_mean <- function(x_train, x_test = NULL) {
   means <- colMeans(x_train, na.rm = TRUE)

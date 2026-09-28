@@ -91,6 +91,7 @@ pca_data <- tibble::rownames_to_column(pca_data, var = "SID")
 pca_data <- left_join(pca_data, meta, by = "SID")
 
 pacman::p_load(colorBlindness)
+save(pca_data, file = "output/clock/pca_output.RData")
 
 # plot bp_load()# plot by different things
 ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Sex), size = 3, ) + 
@@ -146,92 +147,3 @@ main_cluster <- which.max(table(clusters))
 outliers <- names(clusters[clusters != main_cluster]) #0
 print(outliers)
 
-#### exploration with lmers ####
-list_betas <- betas_long %>% group_split(Probe_ID)
-
-## load function that tests for age and sex effects
-### run the model in parallel per CpG site (list item)
-source("scripts/functions/age_sex_modelpercpg.R") # this excludes the two ID with unclear sex
-out_lmer_raw <- parallel::mclapply(list_betas, function_model_lmer, mc.cores=8) 
-out_lmer <- do.call(rbind.data.frame, out_lmer_raw)
-out_lmer[,c(2:ncol(out_lmer))] <- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)
-
-### make volcano plots
-out_lmer$age_qval <- p.adjust(out_lmer$age_pval, method="fdr", n = nrow(out_lmer))
-out_lmer$sex_qval <- p.adjust(out_lmer$sex_pval, method="fdr", n = nrow(out_lmer))
-out_lmer$inter_qval <- p.adjust(out_lmer$inter_pval, method="fdr", n = nrow(out_lmer))
-
-out_lmer$sex_qval_inter <- p.adjust(out_lmer$sex_pval_inter, method="fdr", n = nrow(out_lmer))
-out_lmer$age_qval_inter <- p.adjust(out_lmer$age_pval_inter, method="fdr", n = nrow(out_lmer))
-
-
-out_lmer <- out_lmer %>% mutate(sig_age = case_when(age_qval < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_sex = case_when(sex_qval < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_age_inter = case_when(age_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_sex_inter = case_when(sex_qval_inter < 0.05 ~ "sig", TRUE ~ "nonsig"),
-                                sig_inter = case_when(inter_qval < 0.05 ~ "sig", TRUE ~ "nonsig"))
-
-save(out_lmer, file = "output/preprocess/lmer_out.RData")
-load(file = "output/preprocess/lmer_out.RData")
-
-ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
-  geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
-  labs(x = expression("Age estimate"), y = "-log10(p-value)") +
-  scale_color_manual(values=c(clrs[1], clrs[2])) +
-  geom_hline(yintercept=0.05, col="darkred", linetype="dotted")+
-  geom_vline(xintercept=0, col="darkred", linetype="dotted")+
-  theme(legend.position="none") -> volcano_age
-
-volcano_age
-
-ggplot(out_lmer, aes(x = sex_estimate, y = -log10(as.numeric(sex_pval)))) + 
-  geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_sex))) +
-  labs(x = expression("Sex estimate"), y = "-log10(p-value)") +
-  scale_color_manual(values=c(clrs[1], clrs[2])) +
-  theme(legend.position="none") -> volcano_sex
-
-volcano_sex
-
-summary(as.factor(out_lmer$sig_age))
-summary(as.factor(out_lmer$sig_sex))
-
-# some examples of raw plots
-ggplot(subset(betas_long, Probe_ID == "cg12206159"),
-       aes(x = Age, y = beta, col = Sex)) + 
-  geom_point(size=3) + geom_smooth() + 
-  scale_colour_manual(values = c(clrs[6], clrs[7])) +
-  labs(x = "Age", y = "Beta value") # most sig interaction
-
-ggplot(subset(betas_long, Probe_ID == "cg05977669"),
-       aes(x = Age, y = beta, col = Sex)) + 
-  geom_point(size=3) + geom_smooth() + 
-  scale_colour_manual(values = c(clrs[6], clrs[7])) +
-  labs(x = "Age", y = "Beta value") # most sig age effect
-
-ggplot(subset(betas_long, Probe_ID == "cg21329721"),
-       aes(x = Age, y = beta, col = Sex)) + 
-  geom_point(size=3) + geom_smooth() + 
-  scale_colour_manual(values = c(clrs[6], clrs[7])) +
-  labs(x = "Age", y = "Beta value") # most sig sex effect
-
-
-### Annotate sex-linked ones ####
-load(file="output/probe_alignment/aligned_probes_annotated.RData")
-probes <- subset(cpgs_annotated_id, probe %in% out_lmer$probe_id) # only those analysed
-data <- left_join(out_lmer, probes, by = c("probe_id" = "probe"))
-
-sig_sex <- subset(data, sig_sex == "sig")
-genes_sig_sex <- subset(sig_sex, similar != "Unannotated" & !is.na(similar))
-
-sig_age <- subset(data, sig_age == "sig")
-genes_sig_age <- subset(sig_age, similar != "Unannotated" & !is.na(similar))
-
-sig_inter <- subset(data, sig_age_inter == "sig")
-genes_sig_inter <- subset(sig_inter, similar != "Unannotated" & !is.na(similar))
-
-write.csv(unique(genes_sig_sex$similar), file = "output/sex/genes_sig_sex.csv", quote=F, row.names = F)
-write.csv(unique(genes_sig_age$similar), file = "output/sex/genes_sig_age.csv", quote=F, row.names = F)
-write.csv(unique(genes_sig_inter$similar), file = "output/sex/genes_sig_inter.csv", quote=F, row.names = F)
-
-genes_all <- subset(data, similar != "Unannotated" & !is.na(similar))
-write.csv(unique(genes_all$similar), file = "output/sex/genes_all.csv", quote=F, row.names = F)
