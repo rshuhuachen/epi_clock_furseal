@@ -75,12 +75,12 @@ ggplot(data = brms_plot_f$outer) +
         panel.grid = element_blank(),
         strip.background = element_blank(),
         legend.position = "none",
-        panel.background = element_rect(fill='transparent'), #transparent panel bg
-        plot.background = element_rect(fill='transparent', color=NA), #transparent plot bg
-        panel.grid.major = element_blank(), #remove major gridlines
-        panel.grid.minor = element_blank(), #remove minor gridlines
-        legend.background = element_rect(fill='transparent'), #transparent legend bg
-        legend.box.background = element_rect(fill='transparent'), #transparent legend panel
+        # panel.background = element_rect(fill='transparent'), #transparent panel bg
+        # plot.background = element_rect(fill='transparent', color=NA), #transparent plot bg
+        # panel.grid.major = element_blank(), #remove major gridlines
+        # panel.grid.minor = element_blank(), #remove minor gridlines
+        # legend.background = element_rect(fill='transparent'), #transparent legend bg
+        # legend.box.background = element_rect(fill='transparent'), #transparent legend panel
         axis.title.y = element_text(margin = margin(t = 0, r = 10, b = 0, l = 0))) -> main_f
 main_f
 
@@ -128,12 +128,12 @@ ggplot(data = brms_plot_m$outer) +
         panel.grid = element_blank(),
         strip.background = element_blank(),
         legend.position = "none",
-        panel.background = element_rect(fill='transparent'), #transparent panel bg
-        plot.background = element_rect(fill='transparent', color=NA), #transparent plot bg
-        panel.grid.major = element_blank(), #remove major gridlines
-        panel.grid.minor = element_blank(), #remove minor gridlines
-        legend.background = element_rect(fill='transparent'), #transparent legend bg
-        legend.box.background = element_rect(fill='transparent'), #transparent legend panel
+        # panel.background = element_rect(fill='transparent'), #transparent panel bg
+        # plot.background = element_rect(fill='transparent', color=NA), #transparent plot bg
+        # panel.grid.major = element_blank(), #remove major gridlines
+        # panel.grid.minor = element_blank(), #remove minor gridlines
+        # legend.background = element_rect(fill='transparent'), #transparent legend bg
+        # legend.box.background = element_rect(fill='transparent'), #transparent legend panel
         axis.title.y = element_text(margin = margin(t = 0, r = 10, b = 0, l = 0))) -> main_m
 main_m
 
