@@ -33,7 +33,7 @@ rm(meta_lab)
 # add this info by appending the unique ID for each unique Sample ID (SID)
 # this info is stored across a few different sheets that contain fitness data, load them as below
 
-fitness_male <- readxl::read_excel("data/days_ashore_epi_males[91].xlsx")
+fitness_male <- readxl::read_excel("data/days_ashore_epi_males.xlsx")
 ids_male <- fitness_male[,c("SampleID", "uniqueID")]
 
 fitness_male2 <- readxl::read_excel("data/fitness_data_epi_males[87].xlsx")

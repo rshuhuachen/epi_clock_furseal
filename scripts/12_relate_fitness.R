@@ -1,12 +1,17 @@
 pacman::p_load(readxl, dplyr, data.table, tibble, ggplot2, lme4)
+load(file = "data/metadata_corrected.RData") 
 fitness <- read_excel("data/fitness_data_epi_males[87].xlsx")
 effort <- read_excel("data/days_ashore_epi_males.xlsx")
 inbreeding <- fread("data/smlh_Froh.txt")
+msat <- read_excel("data/sMLH_msats_all_genotyped_individuals.xlsx")
+pat <- read_excel("data/n_paternities_males_per_year_per_male.xlsx")
+data_f <- read_excel("data/Wrangled_metadata_2025.xlsx")
+females <- subset(meta, Sex == "Female" & Age > 0)
+mother_ids <- females[,c("SID", "Age")]
 
+#msat_fem <- subset(msat, SampleID %in% pups_per_mom$SID)
 source("scripts/theme_ggplot.R")
 source("scripts/functions/clock_helpers.R")
-
-load(file = "data/metadata_corrected.RData") 
 
 #### Prep data #####
 #### SAM data ####
@@ -126,13 +131,21 @@ neighbours_cum <- neighbours %>%
 
 tenure <- left_join(tenure, neighbours_cum, by = c("uniqueID", "SamplingYear" = "Season"))
 
+# Paternities
+pat_cum <- pat %>%
+  arrange(uniqueID_dad, ConceptionYr) %>%
+  group_by(uniqueID_dad) %>%
+  mutate(
+    cum_pups = cumsum(n_pups),
+    pups_before = lag(cum_pups, default = 0)) %>%
+  ungroup() 
+
+tenure <- left_join(tenure, pat_cum, by = c("uniqueID" = "uniqueID_dad", "SamplingYear" = "ConceptionYr"))
+
 ## save file
 save(tenure, file = "output/tenure_data.RData")
 
 #### Prep female data ####
-data_f <- read_excel("data/Wrangled_metadata_2025.xlsx")
-females <- subset(meta, Sex == "Female" & Age > 0)
-mother_ids <- females[,c("SID", "Age")]
 
 # need to add sampling year, first add age and date of birth
 mother <- subset(data_f, PupTissueID %in% mother_ids$SID) %>% dplyr::select(c("PupTissueID", "PupBirthyear"))
@@ -306,13 +319,24 @@ summary(lm(residual_predictions ~ neighbours_before + Age, data = tenure)) # ns
 # estrous
 summary(lm(residual_predictions ~ estrous_before + Age, data = tenure)) # positive tendency (p = 0.07)
 
+# paternity
+summary(lm(residual_predictions ~ pups_before + Age, data = tenure)) # NS
+nrow(subset(tenure, !is.na(residual_predictions) & !is.na(Age))) # n = 68
+nrow(subset(tenure, !is.na(pups_before) & !is.na(Age))) # n = 15
+
 # combine in model
 cor.test(tenure$years_before, tenure$days_before) # highly correlated
 cor.test(tenure$years_before, tenure$estrous_before) # not correlated
 cor.test(tenure$days_before, tenure$estrous_before) # correlated
 cor.test(tenure$estrous_before, tenure$age_first_repro) # not correlated
+cor.test(tenure$estrous_before, tenure$pups_before) # positively correlated
+cor.test(tenure$days_before, tenure$pups_before) # positively correlated
+cor.test(tenure$age_first_repro, tenure$pups_before) # not correlated
+
 summary(lm(residual_predictions ~ estrous_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = tenure)) # positive tendency (p = 0.07)
 summary(lm(residual_predictions ~ days_before + age_first_repro + Age, data = tenure)) # days before p = 0.04
+summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = tenure)) # positive tendency (p = 0.07)
+summary(lm(residual_predictions ~ pups_before + estrous_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = tenure)) # positive tendency (p = 0.07)
 
 # plot
 predict <- subset(tenure, !is.na(residual_predictions))
