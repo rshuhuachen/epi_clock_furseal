@@ -146,7 +146,7 @@ cowplot::plot_grid(main_m, main_f,
                    label_fontface = "plain", label_size = 22,
                    align = "hv", axis = "lb") -> main_fitness
 
-ggsave(main_fitness, file = "plots/main/main_fitness.png", width = 12, height = 10)
+ggsave(main_fitness, file = "plots/main/fig3.png", width = 12, height = 10)
 #ggsave(sup_m, file = "plots/sup_male_fitness.png", width = 12, height = 8)
 
 

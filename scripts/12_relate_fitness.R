@@ -320,6 +320,7 @@ summary(lm(residual_predictions ~ neighbours_before + Age, data = tenure)) # ns
 summary(lm(residual_predictions ~ estrous_before + Age, data = tenure)) # positive tendency (p = 0.07)
 
 # paternity
+tenure$pups_before[is.na(tenure$pups_before)] <- 0
 summary(lm(residual_predictions ~ pups_before + Age, data = tenure)) # NS
 nrow(subset(tenure, !is.na(residual_predictions) & !is.na(Age))) # n = 68
 nrow(subset(tenure, !is.na(pups_before) & !is.na(Age))) # n = 15

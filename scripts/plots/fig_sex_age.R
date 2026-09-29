@@ -235,7 +235,7 @@ ggplot(subset(betas_long,  Probe_ID == top_inter$probe_id[1] & SID != "AGP10195"
 
 ##### combine ####
 fig1 <- cowplot::plot_grid(pca_plot_age, volcano_age, prop_sig_plot_age,
-                           pca_plot_sex, volcano_sex, prop_sig_plot,
+                           pca_plot_sex, volcano_sex, prop_sig_sex,
                            example_inter, volcano_inter, prop_sig_plot_inter,
                            ncol = 3,
                            labels="auto",
