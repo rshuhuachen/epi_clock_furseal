@@ -17,25 +17,16 @@ samples <- results_all$samples
 
 #### general clock coloured by sex ####
 
-ggplot(samples, aes(x = Age, y = pred_loocv, col = Sex, fill = Sex)) + 
-  geom_point(size = 3, shape = 21) + 
+ggplot(samples, aes(x = Age, y = pred_loocv)) + 
+  geom_point(aes(col = Sex, fill = Sex), size = 3, shape = 21) + 
   geom_abline(intercept=0, slope=1, col = "red", linewidth = 0.8, linetype="dotted") + 
-  geom_smooth(method='lm', se=FALSE, linewidth=0.8)+
+  geom_smooth(method='lm', colour = "black", linewidth=0.8)+
   scale_fill_manual(values=c(clrs_female_male))+
   scale_color_manual(values=c(clrs_female_male)) + 
   labs(x = "Chronological age", y = "Epigenetic age") +
   theme(legend.position = "bottom")-> plot_clock_loocv
 
 plot_clock_loocv
-
-print(summary(lm(residual_loocv ~ Sex + Age, data = samples)))
-print(summary(lm(abs(residual_loocv) ~ Sex + Age, data = samples)))
-
-ggplot(samples, aes(residual_loocv, fill = Sex)) + geom_histogram(position=position_dodge()) +
-  scale_fill_manual(values=c(clrs_female_male)) + 
-  labs(x = "Residual", y= "Count") +
-  theme(legend.position = "bottom")-> hist_residuals
-
 
 out_all <- readRDS("output/output_loocv_glmnet_allsamples.rds")
 
@@ -72,15 +63,22 @@ model_females <- lm(pred_age ~ age, data = samples_female, na.action = na.exclud
 summary(model_females)
 samples_female$residuals_loocv <- residuals(model_females)
 
-samples_male$sex <- "male"
-samples_female$sex <- "female"
+samples_male$sex <- "Male"
+samples_female$sex <- "Female"
 samples_both <- rbind(samples_male, samples_female)
 
-summary(lm(residuals_loocv ~ sex + age, data = samples_both))
+# residuals histogram
+
+ggplot(samples_both, aes(residuals_loocv, fill = sex)) + geom_density() +
+  scale_fill_manual(values=alpha(c(clrs_female_male), 0.7)) + 
+  labs(x = "Residual", y= "Density", fill = "Sex") +
+  theme(legend.position = "bottom")-> hist_residuals
+hist_residuals
 
 ##### combine ####
-fig2 <- cowplot::plot_grid(plot_clock_loocv, hist_residuals,
+fig2 <- cowplot::plot_grid(plot_clock_loocv, 
                            plot_clock_male, plot_clock_female,
+                           hist_residuals,
                            ncol = 2,
                            labels="auto",
                            label_fontface = "plain", label_size = 22,
