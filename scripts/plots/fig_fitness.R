@@ -13,7 +13,7 @@ brm_f <- brm(residual_predictions ~ pups_before + age_first_repro + Age + mean_S
                cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
                iter = 1000000, thin = 1000, warmup = 500000, seed = 1908)
 
-brm_m <- brm(residual_predictions ~ estrous_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, 
+brm_m <- brm(residual_predictions ~ days_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, 
              data = tenure,
              family = "Gaussian",
              prior = prior(normal(0,1), class = b),
@@ -30,7 +30,7 @@ load(file = "output/fitness/brm_females_combined.RData")
 load(file = "output/fitness/brm_males_combined.RData")
 
 # extract intervals
-beta_vars_f <- variables(brm_f)[grep("^b_", beta_vars)]
+beta_vars_f <- variables(brm_f)[grep("^b_", variables(brm_f))]
 beta_vars_f <- beta_vars_f[-c(1)] # remove the intercept
 brms_interval_f <- mcmc_intervals_data(brm_f, pars = beta_vars_f, prob = 0.8, prob_outer = 0.95)
 
@@ -86,7 +86,7 @@ main_f
 
 # males
 # extract intervals
-beta_vars_m <- variables(brm_m)[grep("^b_", beta_vars)]
+beta_vars_m <- variables(brm_m)[grep("^b_", variables(brm_m))]
 beta_vars_m <- beta_vars_m[-c(1)] # remove the intercept
 brms_interval_m <- mcmc_intervals_data(brm_m, pars = beta_vars_m, prob = 0.8, prob_outer = 0.95)
 
@@ -108,11 +108,11 @@ brms_plot_m <- split(brms_areas_m, brms_areas_m$interval)
 #relevel pars
 brms_plot_m$outer$parameter <- factor(brms_plot_m$outer$parameter, 
                                       levels = c("b_Age", "b_sMLH_39msat", "b_mean_SAM_before_sampling",
-                                                 "b_age_first_repro", "b_estrous_before"))
+                                                 "b_age_first_repro", "b_days_before"))
 
 brms_interval_m$parameter <- factor(brms_interval_m$parameter, 
                                     levels = c("b_Age", "b_sMLH_39msat", "b_mean_SAM_before_sampling",
-                                               "b_age_first_repro", "b_estrous_before"))
+                                               "b_age_first_repro", "b_days_before"))
 ggplot(data = brms_plot_m$outer) +  
   aes(x = .data$x, y = .data$parameter) + 
   geom_ridgeline(aes(scale = 0.4, height = scaled_density, fill = parameter, col = parameter))+
@@ -123,7 +123,7 @@ ggplot(data = brms_plot_m$outer) +
   labs(x = expression(beta~estimate), y = "Parameter")+
   scale_color_viridis_d(option="C") +
   scale_fill_viridis_d(option="C", alpha = 0.7) +
-  scale_y_discrete(labels = c("Age", "sMLH", "Mean SAM", "Age at first reproduction", "Estrous before"))+
+  scale_y_discrete(labels = c("Age", "sMLH", "Mean SAM", "Age at first reproduction", "Days before"))+
   theme(panel.border = element_blank(),
         panel.grid = element_blank(),
         strip.background = element_blank(),

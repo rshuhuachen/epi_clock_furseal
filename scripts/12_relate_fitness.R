@@ -416,3 +416,16 @@ ggsave(plot_females, file = "plots/fitness/female_AFR_residual.png", width=8, he
 ##### pup models ####
 
 summary(lm(residual_predictions ~ PupWeight + Sex, data = pups)) # NS
+
+
+
+
+
+### new metadata
+
+load(file="data/metadata_corrected.RData")
+
+new_meta <- readxl::read_excel("data/Wrangled_metadata_2026_new.xlsx")
+
+fem <- subset(new_meta, FemaleTissueID %in% meta$SID)
+

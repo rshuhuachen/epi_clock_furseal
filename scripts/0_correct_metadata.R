@@ -67,3 +67,4 @@ meta <- left_join(meta, ids_sub, by = c("SID" = "SampleID"))
 #### save updated and corrected metadata file ####
 
 save(meta, file = "data/metadata_corrected.RData")
+
