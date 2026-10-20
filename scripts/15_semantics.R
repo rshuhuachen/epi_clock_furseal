@@ -112,6 +112,9 @@ for (trait in traits) {
   }
 }
 
+# save output
+save(results, file = "output/semanics_output.RData")
+
 # check out the scatterplots
 source("scripts/theme_ggplot.R")
 
