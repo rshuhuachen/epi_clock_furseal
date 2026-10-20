@@ -12,7 +12,7 @@ thin <- args[[4]]
 load(file = "output/tenure_data.RData")
 
 #### model ####
-brm_out <- brm(residual_predictions ~ estrous_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, 
+brm_out <- brm(residual_predictions ~ days_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, 
                data = tenure,
                family = "Gaussian",
                prior = prior(normal(0,1), class = b),

@@ -23,7 +23,7 @@ pca_plot_sex
 ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Age), size = 3) + 
   labs(x = "PC1", y = "PC2") +
   scale_color_viridis_c(option="inferno")-> pca_plot_age
-pca_plot_age # pc2 already seems to capture age variance
+pca_plot_age # pc1 already seems to capture age variance
 
 
 #### Volcanoes ####
@@ -31,7 +31,7 @@ pca_plot_age # pc2 already seems to capture age variance
 p_thres_age <- subset(out_lmer, sig_age == "sig") %>% arrange(desc(age_pval))
 ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
-  labs(x = expression("Age estimate"), y = "-log10(p-value)") +
+  labs(x = expression("Chronological age estimate"), y = "-log10(p-value)") +
   coord_cartesian(xlim=c(-0.3,0.3))+
   scale_color_manual(values=clrs_sig) +
   geom_hline(yintercept=p_thres_age$age_pval[1], col="darkred", linetype="dotted")+
@@ -216,7 +216,7 @@ ggplot(subset(betas_long,  Probe_ID == top_inter$probe_id[1] & SID != "AGP10195"
        aes(x = Age, y = beta, col = Sex)) + 
   geom_point(size=3, position="jitter") + geom_smooth(method=lm) + 
   scale_colour_manual(values = c(clrs_female_male)) +
-  labs(x = "Age", y = "Methylation") +
+  labs(x = "Chronological age", y = "Methylation") +
   theme(legend.position = "bottom") -> example_inter
 
 # fig 3:
@@ -244,3 +244,13 @@ fig1 <- cowplot::plot_grid(pca_plot_age, volcano_age, prop_sig_plot_age,
 fig1
 
 ggsave(fig1, file = "plots/main/fig1.png", width = 18, height=18)
+
+ggsave(pca_plot_age, file = "plots/main/fig1a.png", width = 8, height=8)
+ggsave(volcano_age, file = "plots/main/fig1b.png", width = 8, height=8)
+ggsave(prop_sig_plot_age, file = "plots/main/fig1c.png", width = 8, height=8)
+ggsave(pca_plot_sex, file = "plots/main/fig1d.png", width = 8, height=8)
+ggsave(volcano_sex, file = "plots/main/fig1e.png", width = 8, height=8)
+ggsave(prop_sig_sex, file = "plots/main/fig1f.png", width = 8, height=8)
+ggsave(example_inter, file = "plots/main/fig1g.png", width = 8, height=8)
+ggsave(volcano_inter, file = "plots/main/fig1h.png", width = 8, height=8)
+ggsave(prop_sig_plot_inter, file = "plots/main/fig1i.png", width = 8, height=8)
