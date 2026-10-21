@@ -149,5 +149,6 @@ cowplot::plot_grid(main_m, main_f,
 ggsave(main_fitness, file = "plots/main/fig3.png", width = 12, height = 10)
 #ggsave(sup_m, file = "plots/sup_male_fitness.png", width = 12, height = 8)
 ggsave(main_m, file = "plots/main/fig3_males.png", width = 10, height = 6)
+ggsave(main_f, file = "plots/main/fig3_females.png", width = 10, height = 6)
 
 
