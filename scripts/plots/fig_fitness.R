@@ -13,7 +13,7 @@ brm_f <- brm(residual_predictions ~ pups_before + age_first_repro + Age + mean_S
                cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
                iter = 1000000, thin = 1000, warmup = 500000, seed = 1908)
 
-brm_m <- brm(residual_predictions ~ days_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, 
+brm_m <- brm(residual_predictions ~ scale(days_before) + scale(age_first_repro) + scale(Age) + scale(mean_SAM_before_sampling) + scale(sMLH_39msat), 
              data = tenure,
              family = "Gaussian",
              prior = prior(normal(0,1), class = b),
@@ -107,12 +107,12 @@ brms_plot_m <- split(brms_areas_m, brms_areas_m$interval)
 
 #relevel pars
 brms_plot_m$outer$parameter <- factor(brms_plot_m$outer$parameter, 
-                                      levels = c("b_Age", "b_sMLH_39msat", "b_mean_SAM_before_sampling",
-                                                 "b_age_first_repro", "b_days_before"))
+                                      levels = c("b_scaleAge", "b_scalesMLH_39msat", "b_scalemean_SAM_before_sampling",
+                                                 "b_scaleage_first_repro", "b_scaledays_before"))
 
 brms_interval_m$parameter <- factor(brms_interval_m$parameter, 
-                                    levels = c("b_Age", "b_sMLH_39msat", "b_mean_SAM_before_sampling",
-                                               "b_age_first_repro", "b_days_before"))
+                                    levels = c("b_scaleAge", "b_scalesMLH_39msat", "b_scalemean_SAM_before_sampling",
+                                               "b_scaleage_first_repro", "b_scaledays_before"))
 ggplot(data = brms_plot_m$outer) +  
   aes(x = .data$x, y = .data$parameter) + 
   geom_ridgeline(aes(scale = 0.4, height = scaled_density, fill = parameter, col = parameter))+
@@ -148,5 +148,6 @@ cowplot::plot_grid(main_m, main_f,
 
 ggsave(main_fitness, file = "plots/main/fig3.png", width = 12, height = 10)
 #ggsave(sup_m, file = "plots/sup_male_fitness.png", width = 12, height = 8)
+ggsave(main_m, file = "plots/main/fig3_males.png", width = 10, height = 8)
 
 
