@@ -20,6 +20,10 @@ meta$SID[which(meta$SID == "AGP07052")] <- "AGP02077" # same ID
 meta$Age[which(meta$SID == "AGM07013")] <- 7 # incorrect age, not 12 but 7
 meta$SID[which(meta$SID == "AGM07013")] <- "AGM07103" # same ID
 
+# sex of two pups is ambiguous: set to NA
+meta$Sex[which(meta$SID == "AGP00152")] <- NA 
+meta$Sex[which(meta$SID == "AGP10195")] <- NA 
+
 rm(meta_lab)
 
 # some samples are repeated and come from the same individual:
@@ -42,6 +46,12 @@ ids_male2 <- fitness_male2[,c("SampleID", "uniqueID")]
 fitness_female <- readxl::read_excel("data/Wrangled_metadata_2025.xlsx")
 ids_female <- unique(fitness_female[,c("MOTHER", "uniqueID_MOTHER")])
 names(ids_female) <- c("SampleID", "uniqueID")
+
+#fitness_female_new <- readxl::read_excel("data/Wrangled_metadata_2026_new.xlsxer ")
+#ids_female_new <- unique(fitness_female_new[,c("FemaleTissueID", "uniqueID_female")]) 
+# when using this file, the difference is that some unique IDs are now V9 and not V8, only from the females
+# but also some IDs are missing: skip for now and check later when calculating fitness proxies
+#names(ids_female_new) <- c("SampleID", "uniqueID")
 
 ids_pup <- unique(fitness_female[,c("PupTissueID", "uniqueID_pup")])
 names(ids_pup) <- c("SampleID", "uniqueID")
