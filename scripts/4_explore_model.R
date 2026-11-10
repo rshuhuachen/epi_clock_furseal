@@ -28,11 +28,10 @@ betas_long <- betas_filtered %>%
 
 # merge with metadata
 betas_long <- left_join(betas_long, meta, by = "SID")
-betas_long <- betas_long %>% mutate(mval = log2(beta / (1 - beta)))
 
 ### build linear model to look at batch effects
 
-lmerbatch <- lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long) # no effect
+lmerbatch <- lmerTest::lmer(beta ~ Project + (1|SID) + (1|Probe_ID), data = betas_long) # no effect
 summary(lmerbatch)
 save(lmerbatch, file="output/preprocess/lmer_batch_effect.RData")
 
@@ -44,10 +43,6 @@ meta <- meta %>% mutate(age_cat = case_when(
   Age >= 6 ~ "Adult"))
 
 table(meta$Project, meta$Sex, meta$age_cat)
-
-# it's unbalanced, so should perhaps correct for it (?) first investigate with PCA too
-# could apply combat (sva) to fix it (have to look into this)
-
 
 #### PCA to identify sample outliers and to look for batch effects (+ sex) ####
 

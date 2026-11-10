@@ -71,7 +71,6 @@ save(pvals, file = "data/preprocessed/pvals_raw.RData")
 load(file = "data/preprocessed/betas_raw.RData")
 load(file = "data/preprocessed/pvals_raw.RData")
 
-
 manifest <- read.csv(file="data/chip/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv") #downloaded from https://github.com/shorvath/MammalianMethylationConsortium/tree/main/Manifests%20and%20R%20packages/mammal40%20manifests
 
 betas <- as.data.frame(betas)
@@ -109,6 +108,12 @@ betas_probefilter_t <- t(betas_probefilter[,-ncol(betas_probefilter)]) #transpos
 colnames(betas_probefilter_t) <- betas_probefilter_t[1,] #probe names as col names
 betas_probefilter_t <- as.data.frame(betas_probefilter_t[-1,])
 
+
+#### exclude two samples with ambiguous sex
+betas_probefilter_t <- betas_probefilter_t[rownames(betas_probefilter_t) !="AGP10195",]
+betas_probefilter_t <- betas_probefilter_t[rownames(betas_probefilter_t) !="AGP00152",]
+
+
 betas_probefilter_t[,c(1:ncol(betas_probefilter_t))] <- lapply(betas_probefilter_t[,c(1:ncol(betas_probefilter_t))], as.numeric) #all numbers are characters, make numeric
 
 betas_probefilter_t <- betas_probefilter_t %>% mutate(perc_failed = rowSums(is.na(across(c(1:ncol(betas_probefilter_t))))) / # first count the number of samples that are above 0.01 (failed)
@@ -116,13 +121,13 @@ betas_probefilter_t <- betas_probefilter_t %>% mutate(perc_failed = rowSums(is.n
 
 betas_samplefilter <- subset(betas_probefilter_t, perc_failed <= 30) # only keep samples with < 30% failed probes
 excluded_samples <- rownames(subset(betas_probefilter_t, perc_failed > 30)) # only keep samples with < 30% failed probes
-#"AGM19045" "AGF94081" "AGP02098" "AGF94042" "AGF94008"
+# "AGM19045" "AGF94081" "AGP02098" "AGF94042"
 
 betas_filtered <- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)
 betas_filtered <- tibble::rownames_to_column(as.data.frame(betas_filtered), var = "Probe_ID")
 
-nrow(betas_filtered) #22352 probes
-ncol(betas_filtered)-1 # 139 samples, minus probe_id 
+nrow(betas_filtered) #23642 probes
+ncol(betas_filtered)-1 # 138 samples, minus probe_id 
 
 #### save ####
 save(betas_filtered, file = "data/preprocessed/betas_filtered.RData")

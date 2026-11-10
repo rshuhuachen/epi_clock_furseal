@@ -76,33 +76,41 @@ ggplot(out_lmer, aes(x = sex_estimate, y = -log10(as.numeric(sex_pval)))) +
 volcano_sex
 
 summary(as.factor(out_lmer$sig_age))
-summary(as.factor(out_lmer$sig_sex))
-summary(as.factor(out_lmer$sig_inter))
+nrow(subset(out_lmer, sig_age == "sig")) / nrow(out_lmer) * 100
 
 nrow(subset(out_lmer, sig_age == "sig" & age_estimate > 0))
+nrow(subset(out_lmer, sig_age == "sig" & age_estimate > 0)) / nrow(subset(out_lmer, sig_age == "sig")) * 100
 nrow(subset(out_lmer, sig_age == "sig" & age_estimate < 0))
+nrow(subset(out_lmer, sig_age == "sig" & age_estimate < 0)) / nrow(subset(out_lmer, sig_age == "sig")) * 100
 
-nrow(subset(out_lmer, sig_sex == "sig" & sex_estimate > 0)) # male compared to female
+summary(as.factor(out_lmer$sig_sex))
+nrow(subset(out_lmer, sig_sex == "sig")) / nrow(out_lmer) * 100
+
+nrow(subset(out_lmer, sig_sex == "sig" & sex_estimate > 0))
+nrow(subset(out_lmer, sig_sex == "sig" & sex_estimate > 0)) / nrow(subset(out_lmer, sig_sex == "sig")) * 100# male compared to female
+
+summary(as.factor(out_lmer$sig_inter))
+nrow(subset(out_lmer, sig_inter == "sig")) / nrow(out_lmer) * 100
 
 
 # some examples of raw plots
-ggplot(subset(betas_long, Probe_ID == "cg12206159"),
-       aes(x = Age, y = beta, col = Sex)) + 
-  geom_point(size=3) + geom_smooth() + 
-  scale_colour_manual(values = c(clrs[6], clrs[7])) +
-  labs(x = "Age", y = "Beta value") # most sig interaction
-
-ggplot(subset(betas_long, Probe_ID == "cg05977669"),
+ggplot(subset(betas_long, Probe_ID == out_lmer$probe_id[which.min(out_lmer$age_qval)]),
        aes(x = Age, y = beta, col = Sex)) + 
   geom_point(size=3) + geom_smooth() + 
   scale_colour_manual(values = c(clrs[6], clrs[7])) +
   labs(x = "Age", y = "Beta value") # most sig age effect
 
-ggplot(subset(betas_long, Probe_ID == "cg21329721"),
+ggplot(subset(betas_long, Probe_ID == out_lmer$probe_id[which.min(out_lmer$sex_qval)]),
        aes(x = Age, y = beta, col = Sex)) + 
   geom_point(size=3) + geom_smooth() + 
   scale_colour_manual(values = c(clrs[6], clrs[7])) +
   labs(x = "Age", y = "Beta value") # most sig sex effect
+
+ggplot(subset(betas_long, Probe_ID == out_lmer$probe_id[which.min(out_lmer$inter_qval)]),
+       aes(x = Age, y = beta, col = Sex)) + 
+  geom_point(size=3) + geom_smooth() + 
+  scale_colour_manual(values = c(clrs[6], clrs[7])) +
+  labs(x = "Age", y = "Beta value") # most sig inter effect
 
 
 ### Annotate sex-linked ones ####

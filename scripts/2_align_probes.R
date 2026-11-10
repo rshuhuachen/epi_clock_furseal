@@ -1,6 +1,10 @@
-pacman::p_load(stringr, dplyr, data.table, Rsamtools, GenomicAlignments)
+pacman::p_load(Rsamtools, GenomicAlignments, genomation,
+               GenomicFeatures, rtracklayer, tibble)
+pacman::p_load(Biostrings, stringr, dplyr, data.table, genomation)
 
-## 0. Run BLAST 
+## ============================================================
+## 0. Run BLAST (probe/source sequence only)
+## ============================================================
 
 # 1. Build a BLAST database from your reference genome
 system("makeblastdb -in data/refgenome/arcgaz_anc_h1.fa -dbtype nucl -out data/refgenome/reference_db")
@@ -10,15 +14,12 @@ system("makeblastdb -in data/refgenome/arcgaz_anc_h1.fa -dbtype nucl -out data/r
 genome_file <- "data/refgenome/arcgaz_anc_h1.fa"
 probes <- fread("data/chip/GPL28271-57075.txt")
 probe_seqs <- as.data.frame(cbind(probes$ID, probes$SourceSeq))
-probe_seqs_full <- as.data.frame(cbind(probes$ID, probes$Design_Sequence)) 
 
 # Create FASTA lines
 fasta_lines_source <- paste0(">", probe_seqs$V1, "\n", probe_seqs$V2)
-fasta_lines_design <- paste0(">", probe_seqs_full$V1, "\n", probe_seqs_full$V2)
 
 # Write to file
 writeLines(fasta_lines_source, "data/chip/probeseqs.fa")
-writeLines(fasta_lines_design, "data/chip/probeseqs_design.fa")
 
 system("blastn -query data/chip/probeseqs.fa \
 -db data/refgenome/reference_db \
@@ -28,18 +29,12 @@ system("blastn -query data/chip/probeseqs.fa \
 -word_size 11 \
 -num_threads 4")
 
-system("blastn -query data/chip/probeseqs_design.fa \
-  -db data/refgenome/reference_db \
-  -out output/probe_alignment/blast_probe_alignments_design.txt \
-  -outfmt 7 \
-  -evalue 1e-3 \
-  -word_size 11 \
-  -num_threads 4") # this is done just to see if ambiguous alignments (see below) might be solved using a longer sequence
-
-# QC + filtering of blast alignments
+## ============================================================
+## QC + filtering of BLAST alignments
+## ============================================================
 
 ## 1. Read in BLAST results
-blast <- read.delim("output/probe_alignment/blast_probe_alignments.txt", header = FALSE, comment.char = "#", 
+blast <- read.delim("output/probe_alignment/blast_probe_alignments.txt", header = FALSE, comment.char = "#",
                     col.names = c("query_acc_ver", "subject_acc_ver", "pct_identity",
                                   "alignment_length", "mismatches", "gap_opens",
                                   "q_start", "q_end", "s_start", "s_end",
@@ -49,17 +44,17 @@ blast <- read.delim("output/probe_alignment/blast_probe_alignments.txt", header 
 blast <- blast %>%
   mutate(strand = ifelse(s_start > s_end, "-", "+"))
 
-## 2. Bring in probe lengths so we can judge "full-length" hits 
+## 2. Bring in probe lengths so we can judge "full-length" hits
 
-probes <- readDNAStringSet("data/chip/probeseqs.fa")
-probe_lengths <- data.frame(query_acc_ver = names(probes),
-                            probe_length  = width(probes)) #all length of 50
+probes_fa <- readDNAStringSet("data/chip/probeseqs.fa")
+probe_lengths <- data.frame(query_acc_ver = names(probes_fa),
+                            probe_length  = width(probes_fa)) # all length of 50
 
 blast <- blast %>%
   full_join(probe_lengths, by = "query_acc_ver") %>%
   mutate(pct_probe_covered = alignment_length / probe_length * 100)
 
-## 3. Basic hard filters before ranking 
+## 3. Basic hard filters before ranking
 ## require 90% identity + covered
 
 MIN_PCT_IDENTITY <- 90
@@ -99,8 +94,8 @@ print(table(per_probe_summary$status))
 ## 5. THE FILTER: keep exactly one best hit per probe
 ## Standard approach: rank by bit_score (already length+identity aware),
 ## break ties by evalue, then by pct_identity. Ties that remain after
-## that are genuinely ambiguous and reported separately rather than
-## resolved arbitrarily.
+## that are genuinely ambiguous and excluded rather than resolved
+## arbitrarily.
 
 best_hits <- blast_filt %>%
   group_by(query_acc_ver) %>%
@@ -108,8 +103,6 @@ best_hits <- blast_filt %>%
   dplyr::slice(1) %>%
   ungroup()
 
-## Flag which of these "best hits" are only best by a coin flip
-# (i.e. came from a query with n_top_hits > 1)
 best_hits <- best_hits %>%
   left_join(per_probe_summary %>% dplyr::select(query_acc_ver, status),
             by = "query_acc_ver")
@@ -118,196 +111,35 @@ unique_hits    <- best_hits %>% filter(status == "unique_best_hit")
 ambiguous_hits <- best_hits %>% filter(status == "ambiguous_tie")
 
 cat("\nProbes with one unmistakable best hit:", nrow(unique_hits), "\n")
-cat("Probes with tied/ambiguous best hits (recommend excluding):",
+cat("Probes with tied/ambiguous best hits (excluded):",
     nrow(ambiguous_hits), "\n")
 
 write.csv(unique_hits, "data/chip/probe_unique_best_hits.csv", row.names = FALSE)
 write.csv(ambiguous_hits, "data/chip/probe_ambiguous_hits.csv", row.names = FALSE)
-write.csv(per_probe_summary, "output/probe_alignment_probe_mapping_summary.csv", row.names = FALSE)
+write.csv(per_probe_summary, "output/probe_alignment/probe_mapping_summary.csv", row.names = FALSE)
 
-
-## Can we solve ambiguous hits with longer alignments?? ##
-
-blast_design <- read.delim("output/probe_alignment/blast_probe_alignments_design.txt", header = FALSE, comment.char = "#", 
-                    col.names = c("query_acc_ver", "subject_acc_ver", "pct_identity",
-                                  "alignment_length", "mismatches", "gap_opens",
-                                  "q_start", "q_end", "s_start", "s_end",
-                                  "evalue", "bit_score"))
-
-blast_design_filt <- blast_design %>%
-  mutate(pct_probe_covered = alignment_length / 121 * 100) %>% 
-  filter(pct_identity >= 90,
-         pct_probe_covered >= 90)
-
-
-## Per-probe hit stats, computed only from filtered hits
-hit_stats_design <- blast_design_filt %>%
-  group_by(query_acc_ver) %>%
-  summarise(
-    n_hits        = n(),
-    max_bit_score = max(bit_score),
-    n_top_hits    = sum(bit_score == max_bit_score),   # ties at the top
-    .groups = "drop")
-
-per_probe_summary_design <- blast_design %>%
-  distinct(query_acc_ver) %>%
-  left_join(hit_stats, by = "query_acc_ver") %>%
-  mutate(
-    n_hits     = ifelse(is.na(n_hits), 0, n_hits),
-    n_top_hits = ifelse(is.na(n_top_hits), 0, n_top_hits),
-    status = case_when(
-      n_hits == 0     ~ "no_hit",
-      n_top_hits == 1 ~ "unique_best_hit",
-      n_top_hits > 1  ~ "ambiguous_tie"
-    )
-  )
-
-cat("Probe mapping summary:\n")
-print(table(per_probe_summary_design$status))
-
-## 5. THE FILTER: keep exactly one best hit per probe
-
-best_hits_design <- blast_filt_design %>%
-  group_by(query_acc_ver) %>%
-  arrange(desc(bit_score), evalue, desc(pct_identity)) %>%
-  dplyr::slice(1) %>%
-  ungroup()
-
-## Flag which of these "best hits" are only best by a coin flip
-# (i.e. came from a query with n_top_hits > 1)
-best_hits_design <- best_hits_design %>%
-  left_join(per_probe_summary %>% dplyr::select(query_acc_ver, status),
-            by = "query_acc_ver")
-
-unique_hits_design    <- best_hits_design %>% filter(status == "unique_best_hit")
-ambiguous_hits_design <- best_hits_design %>% filter(status == "ambiguous_tie")
-
-cat("\nProbes (design) with one unmistakable best hit:", nrow(unique_hits), "\n")
-cat("Probes (design) with tied/ambiguous best hits (recommend excluding):",
-    nrow(ambiguous_hits_design), "\n")
-
-ambiguous_hits_design
-
-
-write.csv(unique_hits_design, "data/chip/probe_unique_best_hits_design.csv", row.names = FALSE)
-write.csv(ambiguous_hits_design, "data/chip/probe_ambiguous_hits.csv_design", row.names = FALSE)
-write.csv(per_probe_summary_design, "output/probe_alignment/probe_mapping_summary_design.csv", row.names = FALSE)
-
-
-#### Merge two alignment files and sanity-check / fix ####
 ## ============================================================
-## Compare probe alignment outcomes: source sequence vs.
-## design sequence, both run through the same
-## BLAST + filtering pipeline 
-##
-## Goal: see whether probes that were ambiguous or unmapped using
-## the short (50bp) probe sequence can be resolved using the longer
-## (121bp) design/context sequence, and check agreement where both
-## gave a unique hit.
+## FINAL USABLE PROBE LIST
 ## ============================================================
+## No design-sequence "rescue" step: a probe is usable if and only if it
+## had one unambiguous best hit. Ambiguous/no-hit probes are excluded.
 
-library(dplyr)
+usable_probes <- unique_hits %>%
+  transmute(probe_id = query_acc_ver, chr = subject_acc_ver,
+            s_start = s_start, s_end = s_end, strand = strand,
+            resolution = "unique_best_hit")
 
-# -----------------------------
-# 1. LOAD SOURCE-SEQUENCE (V5 / probe) RESULTS
-# -----------------------------
+excluded_probes <- per_probe_summary %>%
+  filter(status != "unique_best_hit") %>%
+  dplyr::select(probe_id = query_acc_ver, status)
 
-source_summary <- read.csv("output/probe_alignment/probe_mapping_summary.csv", stringsAsFactors = FALSE) %>%
-  rename(status_source = status, n_hits_source = n_hits,
-         n_top_hits_source = n_top_hits)
+cat("\n--- Final usable probe list ---\n")
+cat("Usable (unique best hit):", nrow(usable_probes), "\n")
+cat("Excluded (ambiguous or no hit):", nrow(excluded_probes), "\n")
 
-source_best <- read.csv("data/chip/probe_unique_best_hits.csv", stringsAsFactors = FALSE) %>%
-  dplyr::select(probe_id = query_acc_ver, chr_source = subject_acc_ver,
-                s_start_source = s_start, s_end_source = s_end,
-                strand_source = strand, bit_score_source = bit_score)
+write.csv(usable_probes, "output/probe_alignment/probes_final_usable_with_coords.csv", row.names = FALSE)
+write.csv(excluded_probes, "output/probe_alignment/probes_excluded_final.csv", row.names = FALSE)
 
-# -----------------------------
-# 2. LOAD DESIGN-SEQUENCE (V2/V3/V4 context) RESULTS
-# -----------------------------
-## Adjust these filenames to whatever you named the output of running
-## the same filtering script on the design/context sequence alignment.
-
-design_summary <- read.csv("output/probe_alignment/probe_mapping_summary_design.csv", stringsAsFactors = FALSE) %>%
-  rename(status_design = status, n_hits_design = n_hits,
-         n_top_hits_design = n_top_hits)
-
-design_best <- read.csv("data/chip/probe_unique_best_hits_design.csv", stringsAsFactors = FALSE) %>%
-  dplyr::select(probe_id = query_acc_ver, chr_design = subject_acc_ver,
-                s_start_design = s_start, s_end_design = s_end,
-                strand_design = strand, bit_score_design = bit_score)
-
-# -----------------------------
-# 3. MERGE STATUS FROM BOTH ALIGNMENTS
-# -----------------------------
-
-comparison <- full_join(
-  source_summary %>% dplyr::select(probe_id = query_acc_ver, status_source),
-  design_summary %>% dplyr::select(probe_id = query_acc_ver, status_design),
-  by = "probe_id"
-)
-
-comparison <- comparison %>%
-  mutate(category = case_when(
-    status_source == "unique_best_hit" & status_design == "unique_best_hit" ~ "unique_in_both",
-    status_source == "unique_best_hit" & status_design != "unique_best_hit" ~ "unique_source_only",
-    status_source != "unique_best_hit" & status_design == "unique_best_hit"  ~ "rescued_by_design",
-    TRUE                                                                    ~ "unresolved_in_both"
-  ))
-
-cat("Source vs. design mapping outcome:\n")
-print(table(comparison$category))
-
-# -----------------------------
-# 4. PROBES RESCUED BY THE DESIGN SEQUENCE
-# -----------------------------
-## i.e. ambiguous or unmapped with the 50bp probe, but a single clean
-## hit with the 121bp context sequence.
-
-rescued <- comparison %>%
-  filter(category == "rescued_by_design") %>%
-  left_join(design_best, by = "probe_id")
-
-cat("\nProbes rescued by design sequence:", nrow(rescued), "\n")
-write.csv(rescued, "probes_rescued_by_design_sequence.csv", row.names = FALSE)
-
-# -----------------------------
-# 5. AGREEMENT CHECK: PROBES UNIQUE IN BOTH ALIGNMENTS
-# -----------------------------
-## A probe being "unique" in both alignments individually doesn't
-## guarantee they point to the same place. Check same chromosome, and
-## that the (short) source hit falls within the (longer) design hit's
-## span, since the design sequence is the probe plus flanking sequence.
-
-agreement <- comparison %>%
-  filter(category == "unique_in_both") %>%
-  left_join(source_best, by = "probe_id") %>%
-  left_join(design_best, by = "probe_id") %>%
-  mutate(
-    same_chr    = chr_source == chr_design,
-    design_min  = pmin(s_start_design, s_end_design),
-    design_max  = pmax(s_start_design, s_end_design),
-    source_min  = pmin(s_start_source, s_end_source),
-    source_max  = pmax(s_start_source, s_end_source),
-    # small buffer (5bp) to tolerate minor start/end trimming differences
-    agrees = same_chr &
-      source_min >= (design_min - 5) &
-      source_max <= (design_max + 5)
-  )
-
-cat("\nProbes unique in both source and design alignments:", nrow(agreement), "\n")
-cat("Of these, agreeing on the same locus:", sum(agreement$agrees, na.rm = TRUE), "\n")
-cat("Disagreeing (different locus despite both being 'unique'):",
-    sum(!agreement$agrees, na.rm = TRUE), "\n")
-
-disagreements <- agreement %>% filter(!agrees)
-write.csv(disagreements, "probes_disagreeing_source_vs_design.csv", row.names = FALSE)
-write.csv(agreement, "probes_agreement_source_vs_design.csv", row.names = FALSE)
-
-# -----------------------------
-# 6. FULL SUMMARY TABLE
-# -----------------------------
-
-write.csv(comparison, "source_vs_design_agreement_summary.csv", row.names = FALSE)
 ## ============================================================
 ## PLOTS (QC figures)
 ## ============================================================
@@ -342,7 +174,7 @@ p4 <- ggplot(per_probe_summary, aes(x = status, fill = status)) +
        x = NULL, y = "Number of probes") +
   theme(legend.position = "none")
 
-## Plot 5: e-value distribution (log10) for best hits — sanity check
+## Plot 5: e-value distribution (log10) for best hits - sanity check
 p5 <- ggplot(best_hits, aes(x = evalue)) +
   geom_histogram(bins = 40, fill = "darkorange", color = "black") +
   scale_x_log10() +
@@ -350,78 +182,51 @@ p5 <- ggplot(best_hits, aes(x = evalue)) +
        x = "E-value (log10 scale)", y = "Number of probes")
 
 ## Save all plots
-ggsave("plots/probes/plot_hits_per_probe.png", p1, width = 6, height = 4, dpi = 300)
+ggsave("plots/probes/plot_hits_per_probe.png", p1, width = 12, height = 6, dpi = 300)
 ggsave("plots/probes/plot_bitscore_distribution.png", p2, width = 6, height = 4, dpi = 300)
 ggsave("plots/probes/plot_identity_vs_coverage.png", p3, width = 6, height = 4, dpi = 300)
 ggsave("plots/probes/plot_mapping_outcome.png", p4, width = 6, height = 4, dpi = 300)
 ggsave("plots/probes/plot_evalue_distribution.png", p5, width = 6, height = 4, dpi = 300)
 
-
-### Extract exact location of the CpG site ####
-
-# -----------------------------
-# 1. LOAD DATA
-# -----------------------------
-
-probes <- fread("data/chip/GPL28271-57075.txt")
-
-# Output of the filtering script from before: one best hit per probe,
-# already restricted to unambiguous (non-tied) mappings.
-unique_hits <- read.csv("data/chip/probe_unique_best_hits.csv", stringsAsFactors = FALSE)
+## ============================================================
+## Extract exact location of the CpG site
+## ============================================================
+## The probe (SourceSeq) sequence is constructed to always END exactly
+## at the CpG - its last two bases are the "CG" - regardless of which
+## genomic strand it hits. So the CpG's position within the aligned
+## query is simply (probe_length - 1); no need to touch Forward_Sequence
+## or worry about flank symmetry at all, since that machinery was only
+## ever needed for the (now removed) design-sequence rescue case.
 
 # -----------------------------
-# 2. READ PROBE FILE
+# 1. LOAD FINAL USABLE PROBE SET (already has s_start/strand etc.)
 # -----------------------------
 
-# Take the read stored in "Forward_Sequence"
-# This sequence contains [CG] which indicates the exact location of the target CpG
+usable <- read.csv("output/probe_alignment/probes_final_usable_with_coords.csv", stringsAsFactors = FALSE)
 
 # -----------------------------
-# 3. EXTRACT CpG POSITION IN PROBE
+# 2. LOAD FULL BEST-HIT TABLE (need q_start/q_end/probe_length too)
 # -----------------------------
 
-get_cpg_pos <- function(seq) {
-  # find "[CG]" explicitly
-  loc <- str_locate(seq, "\\[CG\\]")
-  return(loc[1])  # position of '[' (start of CpG) in the *bracketed* string
-}
-
-probes$CpG_pos_in_probe <- sapply(probes$Forward_Sequence, get_cpg_pos)
+source_hits <- read.csv("data/chip/probe_unique_best_hits.csv", stringsAsFactors = FALSE) %>%
+  dplyr::select(probe_id = query_acc_ver,
+                q_start, q_end, s_start, s_end,
+                strand, probe_length)
 
 # -----------------------------
-# 4. CLEAN SEQUENCE (remove [ ])
+# 3. CpG-IN-QUERY POSITION + GENOMIC POSITION
 # -----------------------------
-
-probes$clean_seq <- gsub("\\[|\\]", "", probes$Forward_Sequence)
-
-# -----------------------------
-# 5. MERGE BLAST HITS + PROBE INFO
-# -----------------------------
-
-df <- unique_hits %>%
-  left_join(probes[,c("ID", "Forward_Sequence")], by = c("query_acc_ver" = "ID"))
-
-# -----------------------------
-# 6. CALCULATE CpG GENOMIC POSITION
-# -----------------------------
-## BLAST always reports q_start/q_end in the query's original 5'->3'
-## orientation (unlike a BAM SEQ field, which is reverse-complemented
-## for minus-strand hits). Strand is instead conveyed purely through
-## s_start vs s_end (s_start > s_end == minus strand, as added in the
-## filtering script).
-##
-## For a probe position i (1-based, in the original, unclipped probe):
+## For query position i (1-based), BLAST reports q_start/q_end in the
+## query's original (un-flipped) orientation; strand is conveyed via
+## s_start vs s_end:
 ##   plus strand:  genomic_pos = s_start + (i - q_start)
 ##   minus strand: genomic_pos = s_start - (i - q_start)
-##
-## This assumes the alignment is collinear/ungapped between q_start and
-## the CpG position, which holds well given the >=90% identity/coverage
-## filter already applied — but if the CpG bracket falls outside the
-## aligned q_start:q_end window (i.e. in a soft-clipped, unaligned
-## overhang), treat that position as an extrapolation, flagged below.
 
-df <- df %>%
+df <- usable %>%
+  dplyr::select(probe_id) %>%
+  left_join(source_hits, by = "probe_id") %>%
   mutate(
+    CpG_pos_in_probe = probe_length - 1,   # last-but-one base of the probe
     CpG_genomic_pos = ifelse(
       strand == "+",
       s_start + (CpG_pos_in_probe - q_start),
@@ -432,22 +237,160 @@ df <- df %>%
 
 if (any(df$CpG_outside_alignment, na.rm = TRUE)) {
   cat("Warning:", sum(df$CpG_outside_alignment, na.rm = TRUE),
-      "probes have their [CG] site outside the aligned q_start:q_end window",
+      "probes have their CpG site outside the aligned q_start:q_end window",
       "- their CpG_genomic_pos is an extrapolation, treat with caution.\n")
 }
 
 # -----------------------------
-# 7. FINAL OUTPUT
+# 4. FINAL OUTPUT
 # -----------------------------
 
 result <- df %>%
-  dplyr::select(probe_id = query_acc_ver, chr = subject_acc_ver,
-                CpG_genomic_pos, strand, CpG_outside_alignment,
-                pct_identity, bit_score)
+  left_join(usable %>% dplyr::select(probe_id, chr), by = "probe_id") %>%
+  dplyr::select(probe_id, chr, CpG_genomic_pos, strand, CpG_outside_alignment)
 
-# Save
-write.csv(result, "output/probe_alignment/aligned_CpG_positions_from_probes.csv",
+write.csv(result, "output/probe_alignment/aligned_CpG_positions_final.csv",
           row.names = FALSE)
 
 head(result)
 
+## ============================================================
+## Add annotation
+## ============================================================
+## Gene regions
+
+cpgs <- result %>% dplyr::select(c("probe_id", "chr", "CpG_genomic_pos")) %>%
+  dplyr::rename(probe = probe_id, CHR = chr, start = CpG_genomic_pos) %>%
+  mutate(end = start)
+
+### load annotation data
+annotation_dir <- "output/annotation/"
+
+promoter=unique(gffToGRanges(paste0(annotation_dir, "/promoters.gff3")))
+genes=unique(gffToGRanges(paste0(annotation_dir, "/genes.gff3")))
+TSS=unique(gffToGRanges(paste0(annotation_dir, "/TSS.gff3")))
+exons_gene=unique(gffToGRanges(paste0(annotation_dir, "/exons_gene.gff3")))
+introns=unique(gffToGRanges(paste0(annotation_dir, "/introns_transcripts.gff3")))
+downstream=unique(gffToGRanges(paste0(annotation_dir, "/downstream.gff3")))
+upstream=unique(gffToGRanges(paste0(annotation_dir, "/upstream.gff3")))
+threeUTR =unique(gffToGRanges(paste0(annotation_dir, "/threeUTRs.gff3")))
+fiveUTR=unique(gffToGRanges(paste0(annotation_dir, "/fiveUTRs.gff3")))
+
+#### Annotate ####
+cpgs_gr <- as(cpgs, "GRanges")
+
+sig_promoter <- mergeByOverlaps(cpgs_gr, promoter) %>% as.data.frame() %>%
+  add_column("region" = "promoter") %>%
+  mutate(distance = as.numeric(promoter.end) - as.numeric(cpgs_gr.start) ) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames, cpgs_gr.start, gene_id, region, distance))
+
+sig_gene <- as.data.frame(mergeByOverlaps(cpgs_gr, genes)) %>%
+  add_column("region" = "gene") %>%
+  mutate(distance = as.numeric(cpgs_gr.start) - as.numeric(genes.start)) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames, cpgs_gr.start, gene_id, region, distance))
+
+sig_tss <- as.data.frame(mergeByOverlaps(cpgs_gr, TSS)) %>%
+  add_column("region" = "TSS") %>%
+  mutate(distance = as.numeric(TSS.end) - as.numeric(cpgs_gr.start) ) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames, cpgs_gr.start, gene_id, region, distance))
+
+sig_exon <- as.data.frame(mergeByOverlaps(cpgs_gr, exons_gene)) %>%
+  add_column("region" = "exon") %>%
+  mutate(distance = as.numeric(cpgs_gr.start) - as.numeric(exons_gene.start)) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames,cpgs_gr.start,  ID, region, distance)) %>% dplyr::rename(gene_id=ID)
+
+sig_intron <- as.data.frame(mergeByOverlaps(cpgs_gr, introns))  %>%
+  add_column("region" = "intron") %>%
+  mutate(distance = as.numeric(cpgs_gr.start) - as.numeric(introns.start)) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames, cpgs_gr.start, ID, region, distance)) %>% dplyr::rename(gene_id=ID)
+
+sig_down <- mergeByOverlaps(downstream, cpgs_gr)
+sig_down <- as.data.frame(sig_down@listData)
+sig_down <- sig_down %>% add_column("region" = "downstream") %>%
+  mutate(distance = as.numeric(cpgs_gr.start) - as.numeric(downstream.start)) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames, cpgs_gr.start, gene_id, region, distance))
+
+sig_up <- mergeByOverlaps(upstream, cpgs_gr)
+sig_up <- as.data.frame(sig_up@listData)
+sig_up <- sig_up %>% add_column("region" = "upstream") %>%
+  mutate(distance =  as.numeric(upstream.end) - as.numeric(cpgs_gr.start)) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames, cpgs_gr.start, gene_id, region, distance))
+
+sig_threeUTR <- as.data.frame(mergeByOverlaps(cpgs_gr, threeUTR))  %>%
+  add_column("region" = "threeUTR") %>%
+  mutate(distance =  as.numeric(threeUTR.start) - as.numeric(cpgs_gr.start)) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames, cpgs_gr.start, ID, region, distance))  %>% dplyr::rename(gene_id=ID)
+
+sig_fiveUTR <- as.data.frame(mergeByOverlaps(cpgs_gr, fiveUTR))  %>%
+  add_column("region" = "fiveUTR") %>%
+  mutate(distance =  as.numeric(cpgs_gr.start) - as.numeric(fiveUTR.start)) %>%
+  dplyr::select(c(probe, cpgs_gr.seqnames, cpgs_gr.start, ID, region, distance))  %>% dplyr::rename(gene_id=ID)
+
+cpgs_annotated_raw <- rbind(sig_promoter, sig_gene,
+                            sig_tss, sig_exon, sig_intron, sig_down,
+                            sig_up, sig_threeUTR,  sig_fiveUTR)
+
+summary(as.factor(cpgs_annotated_raw$region))
+
+save(cpgs_annotated_raw, file="output/probe_alignment/annotated_probes.RData")
+
+#### Priority workflow: TSS > promoter > exon/intron > down/up ####
+
+prioritize_region <- function(region) {
+  # Create a lookup table for region priorities
+  priority_table <- c(TSS = 1, promoter = 2, exon = 3, intron = 3, downstream = 4, upstream = 4, fiveUTR = 5, threeUTR = 5, gene = 6)
+  
+  # Get the priority for the given region
+  priority <- priority_table[region]
+  
+  # Handle missing regions (assign a low priority)
+  priority[is.na(priority)] <- 7
+  
+  priority
+}
+
+cpgs_annotated_correct <- cpgs_annotated_raw %>%
+  group_by(probe) %>% #doesn't really matter to group it by gene id, same priority applies
+  mutate(region_priority = prioritize_region(region)) %>%
+  # Select the row with the highest priority (lowest numeric value)
+  slice_min(region_priority, with_ties=T) %>%
+  # If multiple rows have the same priority (the case for up/downstream), select the one with the lowest distance
+  slice_min(distance, with_ties=T) %>%
+  ungroup() %>%
+  dplyr::select(-region_priority)
+
+### merge with 'similar to' column to get gene IDs ####
+lookup <- fread("data/refgenome/lookup_ANN_gene_id.txt")
+names(lookup) <- c("original", "transcript", "similar")
+
+cpgs_annotated_id <- left_join(cpgs_annotated_correct, lookup[,c("original", "similar")], by = c("gene_id" = "original"))
+cpgs_annotated_id <- left_join(cpgs_annotated_id, lookup[,c("transcript", "similar")], by = c("gene_id" = "transcript"))
+
+cpgs_annotated_id <- cpgs_annotated_id %>% mutate(similar = case_when(
+  is.na(similar.x) ~ similar.y,
+  is.na(similar.y) ~ similar.x
+))
+
+cpgs_annotated_id$similar.x <- NULL
+cpgs_annotated_id$similar.y <- NULL
+
+cpgs_annotated_id$similar <- toupper(cpgs_annotated_id$similar)
+
+# add those that weren't annotated
+`%!in%` = Negate(`%in%`)
+unannotated <- subset(cpgs, probe %!in% cpgs_annotated_id$probe)
+
+#add chr/pos
+
+unannotated <- data.frame(probe = unannotated$probe,
+                          cpgs_gr.seqnames = unannotated$CHR,
+                          cpgs_gr.start = unannotated$start,
+                          gene_id = NA,
+                          region = NA,
+                          distance = NA,
+                          similar = "Unannotated")
+
+# add to big DF
+cpgs_annotated_id <- rbind(cpgs_annotated_id, unannotated)
+
+save(cpgs_annotated_id, file = "output/probe_alignment/aligned_probes_annotated.RData")

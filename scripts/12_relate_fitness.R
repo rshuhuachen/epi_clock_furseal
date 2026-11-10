@@ -1,4 +1,4 @@
-pacman::p_load(readxl, dplyr, data.table, tibble, ggplot2, lme4)
+pacman::p_load(readxl, dplyr, data.table, tibble, ggplot2, lme4, brms)
 load(file = "data/metadata_corrected.RData") 
 fitness <- read_excel("data/fitness_data_epi_males[87].xlsx")
 effort <- read_excel("data/days_ashore_epi_males.xlsx")
@@ -8,6 +8,7 @@ pat <- read_excel("data/n_paternities_males_per_year_per_male.xlsx")
 data_f <- read_excel("data/Wrangled_metadata_2025.xlsx")
 females <- subset(meta, Sex == "Female" & Age > 0)
 mother_ids <- females[,c("SID", "Age")]
+data_f <- read_excel("data/Wrangled_metadata_2026_new.xlsx")
 
 #msat_fem <- subset(msat, SampleID %in% pups_per_mom$SID)
 source("scripts/theme_ggplot.R")
@@ -154,7 +155,7 @@ mother_ids <- left_join(mother_ids, mother, by = "SID")
 mother_ids$Samplingyear <- mother_ids$Age + mother_ids$birthyear
 
 # select number of pups per mother
-pups_all <- subset(data_f, MOTHER %in% mother_ids$SID) %>% dplyr::select(c("MOTHER", "PupBirthyear", "PupTissueID")) # could consider only taking genetic match mothers
+pups_all <- subset(data_f, FemaleTissueID %in% mother_ids$SID) %>% dplyr::select(c("FemaleTissueID", "PupBirthyear", "PupTissueID")) # could consider only taking genetic match mothers
 names(pups_all) <- c("SID", "Samplingyear", "PupTissueID")
 
 # again, count number of pups a female has had BEFORE the sampling year
@@ -271,7 +272,10 @@ summary(lm(residual_predictions ~ sMLH_39msat, data = tenure)) # ns
 
 summary(lm(residual_predictions ~ Froh, data = pups_per_mom)) # ns
 
-# bayesian
+#### bayesian ###
+iter = 1000000
+thin = 1000
+warm = 500000
 
 brm_inbreeding_m <- brm(residual_predictions ~ sMLH_39msat, 
                         data = tenure,
@@ -413,6 +417,26 @@ ggplot(predict_f, aes(x = afr_adj, y = pred_resid)) +
 
 ggsave(plot_females, file = "plots/fitness/female_AFR_residual.png", width=8, height = 6)
 
+
+#### bayes ####
+
+# female model
+brm_f <- brm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + Froh, 
+             data = pups_per_mom,
+             family = "Gaussian",
+             prior = prior(normal(0,1), class = b),
+             cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
+             iter = 1000000, thin = 1000, warmup = 500000, seed = 1908)
+
+brm_m <- brm(residual_predictions ~ scale(days_before) + scale(age_first_repro) + scale(Age) + scale(mean_SAM_before_sampling) + scale(sMLH_39msat), 
+             data = tenure,
+             family = "Gaussian",
+             prior = prior(normal(0,1), class = b),
+             cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
+             iter = 1000000, thin = 1000, warmup = 500000, seed = 1908)
+
+summary(brm_f)
+summary(brm_m)
 ##### pup models ####
 
 summary(lm(residual_predictions ~ PupWeight + Sex, data = pups)) # NS
@@ -420,12 +444,4 @@ summary(lm(residual_predictions ~ PupWeight + Sex, data = pups)) # NS
 
 
 
-
-### new metadata
-
-load(file="data/metadata_corrected.RData")
-
-new_meta <- readxl::read_excel("data/Wrangled_metadata_2026_new.xlsx")
-
-fem <- subset(new_meta, FemaleTissueID %in% meta$SID)
 

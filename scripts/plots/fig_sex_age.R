@@ -32,7 +32,7 @@ p_thres_age <- subset(out_lmer, sig_age == "sig") %>% arrange(desc(age_pval))
 ggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + 
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +
   labs(x = expression("Chronological age estimate"), y = "-log10(p-value)") +
-  coord_cartesian(xlim=c(-0.3,0.3))+
+  coord_cartesian(xlim=c(-0.05,0.05))+
   scale_color_manual(values=clrs_sig) +
   geom_hline(yintercept=p_thres_age$age_pval[1], col="darkred", linetype="dotted")+
   geom_vline(xintercept=0, col="darkred", linetype="dotted")+
@@ -47,7 +47,7 @@ ggplot(out_lmer, aes(x = sex_estimate, y = -log10(as.numeric(sex_pval)))) +
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_sex))) +
   labs(x = expression("Sex estimate"), y = "-log10(p-value)") +
   scale_color_manual(values=clrs_sig) +
-  coord_cartesian(xlim=c(-6,6))+
+  coord_cartesian(xlim=c(-0.5,0.5))+
   geom_hline(yintercept= 0, col="darkred", linetype="dotted")+
   geom_vline(xintercept= 0, col="darkred", linetype="dotted")+
   theme(legend.position="none") -> volcano_sex
@@ -62,7 +62,7 @@ ggplot(out_lmer, aes(x = inter_estimate, y = -log10(as.numeric(inter_pval)))) +
   geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_inter))) +
   labs(x = expression("Interaction estimate"), y = "-log10(p-value)") +
   scale_color_manual(values=clrs_sig) +
-  coord_cartesian(xlim=c(-0.5,0.5))+
+  coord_cartesian(xlim=c(-0.05,0.05))+
   geom_hline(yintercept=p_thres_inter$inter_pval[1], col="darkred", linetype="dotted")+
   geom_vline(xintercept=0, col="darkred", linetype="dotted")+
   theme(legend.position="none") -> volcano_inter
@@ -105,8 +105,9 @@ prop_cpg_binom <- cbind(prop_cpg, prop_cpg_binom)
 prop_cpg_binom <- prop_cpg_binom %>% mutate(sig_binom = case_when(pval < 0.05 ~ "sig", TRUE ~ "nonsig"))
 prop_cpg_binom <- subset(prop_cpg_binom, grepl("mscaf", prop_cpg_binom$chr)) # only main chr, not scaffolds
 prop_cpg_binom$chr_nr <- (gsub("mscaf_a1_", "", prop_cpg_binom$chr))
+prop_cpg_binom$chr_nr <- gsub("x", "X", prop_cpg_binom$chr_nr)
 prop_cpg_binom$chr_nr <- sub("^0+(?!$)", "", prop_cpg_binom$chr_nr, perl=TRUE) # remove leading zeros
-prop_cpg_binom$chr_nr <- factor(prop_cpg_binom$chr_nr, levels = c(1:17, "x"))
+prop_cpg_binom$chr_nr <- factor(prop_cpg_binom$chr_nr, levels = c(1:17, "X"))
 
 # plot
 ggplot(prop_cpg_binom, aes(x = chr_nr, y = prop, fill = sig_binom)) + 
@@ -144,8 +145,9 @@ prop_cpg_binom_age <- cbind(prop_cpg, prop_cpg_binom_age)
 prop_cpg_binom_age <- prop_cpg_binom_age %>% mutate(sig_binom = case_when(pval < 0.05 ~ "sig", TRUE ~ "nonsig"))
 prop_cpg_binom_age <- subset(prop_cpg_binom_age, grepl("mscaf", prop_cpg_binom_age$chr)) # only main chr, not scaffolds
 prop_cpg_binom_age$chr_nr <- (gsub("mscaf_a1_", "", prop_cpg_binom_age$chr))
+prop_cpg_binom_age$chr_nr <- (gsub("x", "X", prop_cpg_binom_age$chr_nr))
 prop_cpg_binom_age$chr_nr <- sub("^0+(?!$)", "", prop_cpg_binom_age$chr_nr, perl=TRUE) # remove leading zeros
-prop_cpg_binom_age$chr_nr <- factor(prop_cpg_binom_age$chr_nr, levels = c(1:17, "x"))
+prop_cpg_binom_age$chr_nr <- factor(prop_cpg_binom_age$chr_nr, levels = c(1:17, "X"))
 
 # plot
 ggplot(prop_cpg_binom_age, aes(x = chr_nr, y = prop, fill = sig_binom)) + 
@@ -183,8 +185,9 @@ prop_cpg_binom_inter <- cbind(prop_cpg, prop_cpg_binom_inter)
 prop_cpg_binom_inter <- prop_cpg_binom_inter %>% mutate(sig_binom = case_when(pval < 0.05 ~ "sig", TRUE ~ "nonsig"))
 prop_cpg_binom_inter <- subset(prop_cpg_binom_inter, grepl("mscaf", prop_cpg_binom_inter$chr)) # only main chr, not scaffolds
 prop_cpg_binom_inter$chr_nr <- (gsub("mscaf_a1_", "", prop_cpg_binom_inter$chr))
+prop_cpg_binom_inter$chr_nr <- (gsub("x", "X", prop_cpg_binom_inter$chr_nr))
 prop_cpg_binom_inter$chr_nr <- sub("^0+(?!$)", "", prop_cpg_binom_inter$chr_nr, perl=TRUE) # remove leading zeros
-prop_cpg_binom_inter$chr_nr <- factor(prop_cpg_binom_inter$chr_nr, levels = c(1:17, "x"))
+prop_cpg_binom_inter$chr_nr <- factor(prop_cpg_binom_inter$chr_nr, levels = c(1:17, "X"))
 
 # plot
 ggplot(prop_cpg_binom_inter, aes(x = chr_nr, y = prop, fill = sig_binom)) + 
@@ -212,26 +215,12 @@ betas_long <- left_join(betas_long, meta, by = "SID")
 sig_sex_age <- subset(data, inter_qval < 0.05)
 sig_sex_age %>% arrange(inter_qval) %>% head(n=1) -> top_inter
 
-ggplot(subset(betas_long,  Probe_ID == top_inter$probe_id[1] & SID != "AGP10195" & SID != "AGP07052"),
+ggplot(subset(betas_long,  Probe_ID == top_inter$probe_id[1]),
        aes(x = Age, y = beta, col = Sex)) + 
   geom_point(size=3, position="jitter") + geom_smooth(method=lm) + 
   scale_colour_manual(values = c(clrs_female_male)) +
   labs(x = "Chronological age", y = "Methylation") +
   theme(legend.position = "bottom") -> example_inter
-
-# fig 3:
-# bayes model outputs
-
-# analysis: correlation among traits
-
-# fig 3: 
-# bayes model outputs SAM prior to recruitment
-
-# supp: meth across lifespan repeated IDs
-# supp: examples
-#### pca ####
-
-
 
 ##### combine ####
 fig1 <- cowplot::plot_grid(pca_plot_age, volcano_age, prop_sig_plot_age,
