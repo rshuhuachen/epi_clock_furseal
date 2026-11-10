@@ -127,7 +127,7 @@ results$age$BP$scatter +
         legend.position="none")+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
-  scale_color_manual(values=plasma(5)[-c(5)]) + labs(title ="a) Age-associated CpG sites") -> plot_age
+  scale_color_manual(values=plasma(5)[-c(5)]) + labs(title ="a) Age-sensitive CpG sites") -> plot_age
 plot_age
 
 results$sex$BP$scatter + 
@@ -139,7 +139,7 @@ results$sex$BP$scatter +
         legend.position="none")+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
-  scale_color_manual(values=plasma(12)[-c(11,12)])+ labs(title ="b) Sex-associated CpG sites")-> plot_sex
+  scale_color_manual(values=plasma(12)[-c(11,12)])+ labs(title ="b) Sex-sensitive CpG sites")-> plot_sex
 
 plot_sex
 
