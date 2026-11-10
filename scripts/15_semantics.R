@@ -126,7 +126,7 @@ results$age$BP$scatter +
         legend.position="none")+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
-  scale_color_manual(values=plasma(5)[-c(4,5)]) -> plot_age
+  scale_color_manual(values=plasma(5)[-c(5)]) -> plot_age
 plot_age
 
 results$sex$BP$scatter + 
