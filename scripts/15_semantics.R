@@ -126,7 +126,7 @@ results$age$BP$scatter +
         legend.position="none")+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
-  scale_color_manual(values=plasma(5)[-c(5)]) -> plot_age
+  scale_color_manual(values=plasma(5)[-c(5)]) + labs(title ="a) Age-associated CpG sites") -> plot_age
 plot_age
 
 results$sex$BP$scatter + 
@@ -137,7 +137,7 @@ results$sex$BP$scatter +
         legend.position="none")+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
-  scale_color_manual(values=plasma(12)[-c(11,12)])-> plot_sex
+  scale_color_manual(values=plasma(12)[-c(11,12)])+ labs(title ="b) Sex-associated CpG sites")-> plot_sex
 
 plot_sex
 
@@ -150,14 +150,11 @@ results$inter$BP$scatter +
         text = element_text(size=24))+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
-  scale_color_manual(values=plasma(10)[-c(9,10)]) -> plot_inter
+  scale_color_manual(values=plasma(10)[-c(9,10)]) + labs(title ="c) CpG sites showing an interaction between sex and age") -> plot_inter
 plot_inter
 
 cowplot::plot_grid(plot_age, plot_sex, plot_inter,
-                   ncol = 1,
-                   labels="auto",
-                   label_fontface = "plain", label_size = 12,
-                   align = "hv", axis = "lb") -> sup_go
+                   ncol = 1, align = "hv", axis = "lb") -> sup_go
 sup_go
 ggsave(sup_go, file = "plots/sup/sup_fig_go.png", width = 6, height = 10)
 
