@@ -78,3 +78,24 @@ meta <- left_join(meta, ids_sub, by = c("SID" = "SampleID"))
 
 save(meta, file = "data/metadata_corrected.RData")
 
+
+## prep for supp table
+load(file = "data/metadata_corrected.RData")
+load("output/pups_per_mom_data.RData")
+load("output/tenure_data.RData")
+load("output/pups_weight.RData")
+
+birthyear_pup <- as.data.frame(cbind(pups$SID, pups$PupBirthyear, pups$PupBirthyear))
+birthyear_f <- pups_per_mom %>% select(c("SID", "year", "birthyear"))
+birthyear_m <- tenure %>% select(c("SID", "Year", "PupBirthyear"))
+
+names(birthyear_pup) <- c("SID", "sampling_year", "birth_year")
+names(birthyear_f) <- c("SID", "sampling_year", "birth_year")
+names(birthyear_m) <- c("SID", "sampling_year", "birth_year")
+
+birthyear <- rbind(birthyear_pup, birthyear_f, birthyear_m)
+meta_clean <- meta %>% select(c("SID", "uniqueID", "Sex", "Age"))
+meta_clean <- left_join(meta_clean, birthyear, by = "SID")
+meta_clean <- arrange(meta_clean, uniqueID)
+
+write.csv(meta_clean, file = "data/metadata_table_supps.csv", quote=F, row.names=F)

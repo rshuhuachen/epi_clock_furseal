@@ -437,6 +437,7 @@ brm_m <- brm(residual_predictions ~ scale(days_before) + scale(age_first_repro) 
 
 summary(brm_f)
 summary(brm_m)
+
 ##### pup models ####
 
 summary(lm(residual_predictions ~ PupWeight + Sex, data = pups)) # NS
