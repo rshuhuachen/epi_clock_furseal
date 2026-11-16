@@ -5,26 +5,7 @@ load("output/pups_per_mom_data.RData")
 load("output/tenure_data.RData")
 load("output/pups_weight.RData")
 
-# female model
-brm_f <- brm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + Froh, 
-               data = pups_per_mom,
-               family = "Gaussian",
-               prior = prior(normal(0,1), class = b),
-               cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
-               iter = 1000000, thin = 1000, warmup = 500000, seed = 1908)
-
-brm_m <- brm(residual_predictions ~ scale(days_before) + scale(age_first_repro) + scale(Age) + scale(mean_SAM_before_sampling) + scale(sMLH_39msat), 
-             data = tenure,
-             family = "Gaussian",
-             prior = prior(normal(0,1), class = b),
-             cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
-             iter = 1000000, thin = 1000, warmup = 500000, seed = 1908)
-
-summary(brm_f)
-summary(brm_m)
-diagnose_brm_f <- diagnose(brm_f, modelname = "female")
-save(brm_f, file = "output/fitness/brm_females_combined.RData")
-save(brm_m, file = "output/fitness/brm_males_combined.RData")
+# load model output
 
 load(file = "output/fitness/brm_females_combined.RData")
 load(file = "output/fitness/brm_males_combined.RData")
@@ -68,19 +49,13 @@ ggplot(data = brms_plot_f$outer) +
   geom_point(data=brms_interval_f, aes(x = m, y = parameter), fill="white",  col = "black", shape=21, size = 6) + 
   geom_vline(xintercept = 0, col = "#ca562c", linetype="longdash")+
   labs(x = expression(beta~estimate), y = "Parameter")+
-  scale_color_viridis_d(option="C") +
-  scale_fill_viridis_d(option="C", alpha = 0.7) +
-  scale_y_discrete(labels = c("Age", expression(F[ROH]), "Mean SAM", "Age at first reproduction", "Pups before"))+
+  scale_color_viridis_d(option="D") +
+  scale_fill_viridis_d(option="D", alpha = 0.7) +
+  scale_y_discrete(labels = c("Chronological age", expression(F[ROH]), "Mean SAM", "Age at first reproduction", "Cumulative pup production"))+
   theme(panel.border = element_blank(),
         panel.grid = element_blank(),
         strip.background = element_blank(),
         legend.position = "none",
-        # panel.background = element_rect(fill='transparent'), #transparent panel bg
-        # plot.background = element_rect(fill='transparent', color=NA), #transparent plot bg
-        # panel.grid.major = element_blank(), #remove major gridlines
-        # panel.grid.minor = element_blank(), #remove minor gridlines
-        # legend.background = element_rect(fill='transparent'), #transparent legend bg
-        # legend.box.background = element_rect(fill='transparent'), #transparent legend panel
         axis.title.y = element_text(margin = margin(t = 0, r = 10, b = 0, l = 0))) -> main_f
 main_f
 
@@ -121,20 +96,14 @@ ggplot(data = brms_plot_m$outer) +
   geom_point(data=brms_interval_m, aes(x = m, y = parameter), fill="white",  col = "black", shape=21, size = 6) + 
   geom_vline(xintercept = 0, col = "#ca562c", linetype="longdash")+
   labs(x = expression(beta~estimate), y = "Parameter")+
-  scale_color_viridis_d(option="C") +
-  scale_fill_viridis_d(option="C", alpha = 0.7) +
-  scale_y_discrete(labels = c("Age", "sMLH", "Mean SAM", "Age at first reproduction", "Days before"))+
+  scale_color_viridis_d(option="D") +
+  scale_fill_viridis_d(option="D", alpha = 0.7) +
+  scale_y_discrete(labels = c("Chronological age", "sMLH", "Mean SAM", "Age at first reproduction", "Cumulative days of tenure"))+
   theme(panel.border = element_blank(),
         panel.grid = element_blank(),
         strip.background = element_blank(),
         legend.position = "none",
-        # panel.background = element_rect(fill='transparent'), #transparent panel bg
-        # plot.background = element_rect(fill='transparent', color=NA), #transparent plot bg
-        # panel.grid.major = element_blank(), #remove major gridlines
-        # panel.grid.minor = element_blank(), #remove minor gridlines
-        # legend.background = element_rect(fill='transparent'), #transparent legend bg
-        # legend.box.background = element_rect(fill='transparent'), #transparent legend panel
-        axis.title.y = element_text(margin = margin(t = 0, r = 10, b = 0, l = 0))) -> main_m
+       axis.title.y = element_text(margin = margin(t = 0, r = 10, b = 0, l = 0))) -> main_m
 main_m
 
 

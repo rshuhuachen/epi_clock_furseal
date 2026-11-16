@@ -1,5 +1,6 @@
 #### Compare pinniped clock ######
 pinni <- readxl::read_excel("data/robeck_etal_epiclock_pinnipeds.xlsx", sheet=1, col_names = F)
+load("data/preprocessed/betas_filtered.RData")
 
 # Extract intercept 
 intercept <- pinni[1, 2]

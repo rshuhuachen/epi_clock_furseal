@@ -5,7 +5,7 @@ effort <- read_excel("data/days_ashore_epi_males.xlsx")
 inbreeding <- fread("data/smlh_Froh.txt")
 msat <- read_excel("data/sMLH_msats_all_genotyped_individuals.xlsx")
 pat <- read_excel("data/n_paternities_males_per_year_per_male.xlsx")
-data_f <- read_excel("data/Wrangled_metadata_2025.xlsx")
+#data_f <- read_excel("data/Wrangled_metadata_2025.xlsx")
 females <- subset(meta, Sex == "Female" & Age > 0)
 mother_ids <- females[,c("SID", "Age")]
 data_f <- read_excel("data/Wrangled_metadata_2026_new.xlsx")
@@ -183,6 +183,30 @@ pups_cum <- mother_ids %>%
     age_first_repro = first_repro_year  - birthyear       
   )
 
+# only those pups that survived
+survived_pups <- subset(data_f, survived == 1)
+pups_yearly_survived<- pups_all %>%
+  mutate(PupTissueID %in% survived_pups$PupTissueID) %>%
+  group_by(SID, Samplingyear) %>%
+  summarise(n_pups = n(), .groups = "drop") 
+
+pups_cum_survived <- mother_ids %>%
+  left_join(pups_yearly_survived, by = c("SID")) %>%
+  filter(Samplingyear.y < Samplingyear.x) %>%   # earlier years only
+  group_by(SID, year = Samplingyear.x) %>%
+  summarise(
+    pups_before_survived = sum(n_pups, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  right_join(mother_ids, by = c("SID", "year" = "Samplingyear")) %>%
+  mutate(pups_before_survived = coalesce(pups_before_survived, 0)) %>%
+  left_join(first_repro_females, by = "SID") %>%   
+  mutate(
+    age_first_repro = first_repro_year  - birthyear       
+  )
+
+pups_cum <- left_join(pups_cum, pups_cum_survived[,c("SID", "pups_before_survived")])
+
 hist(pups_cum$age_first_repro)
 
 # merge with acceleration
@@ -277,22 +301,22 @@ iter = 1000000
 thin = 1000
 warm = 500000
 
-brm_inbreeding_m <- brm(residual_predictions ~ sMLH_39msat, 
-                        data = tenure,
-                        family = "Gaussian",
-                        prior = prior(normal(0,1), class = b),
-                        cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
-                        iter = iter, thin = thin, warmup = warm, seed = 1908)
-
-save(brm_inbreeding_m, file = "fitness/brm_inbreeding_m.RData")
-brm_inbreeding_f <- brm(residual_predictions ~ Froh, 
-                        data = pups_per_mom,
-                        family = "Gaussian",
-                        prior = prior(normal(0,1), class = b),
-                        cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
-                        iter = iter, thin = thin, warmup = warm, seed = 1908)
-
-save(brm_inbreeding_f, file = "fitness/brm_inbreeding_f.RData")
+# brm_inbreeding_m <- brm(residual_predictions ~ sMLH_39msat, 
+#                         data = tenure,
+#                         family = "Gaussian",
+#                         prior = prior(normal(0,1), class = b),
+#                         cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
+#                         iter = iter, thin = thin, warmup = warm, seed = 1908)
+# 
+# save(brm_inbreeding_m, file = "fitness/brm_inbreeding_m.RData")
+# brm_inbreeding_f <- brm(residual_predictions ~ Froh, 
+#                         data = pups_per_mom,
+#                         family = "Gaussian",
+#                         prior = prior(normal(0,1), class = b),
+#                         cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
+#                         iter = iter, thin = thin, warmup = warm, seed = 1908)
+# 
+# save(brm_inbreeding_f, file = "fitness/brm_inbreeding_f.RData")
 
 
 # combined?
@@ -336,7 +360,8 @@ cor.test(tenure$days_before, tenure$estrous_before) # correlated
 cor.test(tenure$estrous_before, tenure$age_first_repro) # not correlated
 cor.test(tenure$estrous_before, tenure$pups_before) # positively correlated
 cor.test(tenure$days_before, tenure$pups_before) # positively correlated
-cor.test(tenure$age_first_repro, tenure$pups_before) # not correlated
+cor.test(tenure$age_first_repro, tenure$pups_before, method = "spearman") # not correlated
+cor.test(pups_per_mom$age_first_repro, pups_per_mom$pups_before, method = "spearman") # not correlated
 
 summary(lm(residual_predictions ~ estrous_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = tenure)) # positive tendency (p = 0.07)
 summary(lm(residual_predictions ~ days_before + age_first_repro + Age, data = tenure)) # days before p = 0.04
@@ -366,7 +391,7 @@ ggsave(plot_males, file = "plots/fitness/male_estrous_residual.png", width=8, he
 
 ##### female models ###
 # model
-ggplot(pups_per_mom, aes(x = residual_loocv)) + geom_histogram()
+ggplot(pups_per_mom, aes(x = residual_predictions)) + geom_histogram()
 
 # pups before 
 summary(lm(residual_predictions ~ pups_before + Age, data = pups_per_mom)) # NS
@@ -382,8 +407,8 @@ summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM
 summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling, data = pups_per_mom)) # both very sig
 
 # higher age, higher EAA? because of stress early in life?
-summary(lm(residual_predictions ~ mean_SAM_before_repro, data = tenure)) #borderline sig
-summary(lm(residual_predictions ~ mean_SAM_before_repro, data = pups_per_mom)) #sig!
+summary(lm(residual_predictions ~ mean_dSAM_before_repro, data = tenure)) # ns
+summary(lm(residual_predictions ~ mean_dSAM_before_repro, data = pups_per_mom)) #sig!
 
 cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$Froh)
 
@@ -421,14 +446,16 @@ ggsave(plot_females, file = "plots/fitness/female_AFR_residual.png", width=8, he
 #### bayes ####
 
 # female model
-brm_f <- brm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + Froh, 
+brm_f <- brm(residual_predictions ~ (pups_before) + (age_first_repro) + (Age) + 
+               (mean_SAM_before_sampling) + (Froh), 
              data = pups_per_mom,
              family = "Gaussian",
              prior = prior(normal(0,1), class = b),
              cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
              iter = 1000000, thin = 1000, warmup = 500000, seed = 1908)
 
-brm_m <- brm(residual_predictions ~ scale(days_before) + scale(age_first_repro) + scale(Age) + scale(mean_SAM_before_sampling) + scale(sMLH_39msat), 
+brm_m <- brm(residual_predictions ~ scale(days_before) + scale(age_first_repro) + scale(Age) + 
+               scale(mean_SAM_before_sampling) + scale(sMLH_39msat), 
              data = tenure,
              family = "Gaussian",
              prior = prior(normal(0,1), class = b),
@@ -438,9 +465,33 @@ brm_m <- brm(residual_predictions ~ scale(days_before) + scale(age_first_repro) 
 summary(brm_f)
 summary(brm_m)
 
-##### pup models ####
+save(brm_f, file = "output/fitness/brm_females_combined.RData")
+save(brm_m, file = "output/fitness/brm_males_combined.RData")
 
-summary(lm(residual_predictions ~ PupWeight + Sex, data = pups)) # NS
+source("scripts/functions/function_diagnose_brms.R")
+pacman::p_load(brms, bayesplot)
+diagnose_brm_f <- diagnose(brm_f, modelname = "female")
+diagnose_brm_m <- diagnose(brm_m, modelname = "male")
+
+diagnose_brm_f$areas
+diagnose_brm_f$autocor_sd
+diagnose_brm_f$autocor_beta
+diagnose_brm_f$neff
+diagnose_brm_f$rhat
+diagnose_brm_f$trace_sd
+diagnose_brm_f$trace_beta
+diagnose_brm_f$collin_beta
+diagnose_brm_f$diverge_beta
+
+diagnose_brm_m$areas
+diagnose_brm_m$autocor_sd
+diagnose_brm_m$autocor_beta
+diagnose_brm_m$neff
+diagnose_brm_m$rhat
+diagnose_brm_m$trace_sd
+diagnose_brm_m$trace_beta
+diagnose_brm_m$collin_beta
+diagnose_brm_m$diverge_beta
 
 
 

@@ -198,7 +198,6 @@ ggplot(prop_cpg_binom_inter, aes(x = chr_nr, y = prop, fill = sig_binom)) +
 
 prop_sig_plot_inter
 
-
 ### example interaction
 
 # wide to long

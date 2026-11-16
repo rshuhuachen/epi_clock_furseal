@@ -69,10 +69,11 @@ samples_both <- rbind(samples_male, samples_female)
 
 # residuals histogram
 
-ggplot(samples_both, aes(residuals_loocv, fill = sex)) + geom_density() +
+ggplot(samples_both, aes(abs(residuals_loocv), fill = sex)) + geom_density() +
   scale_fill_manual(values=alpha(c(clrs_female_male), 0.7)) + 
-  labs(x = "Residual", y= "Density", fill = "Sex") +
-  theme(legend.position = "bottom")-> hist_residuals
+  labs(x = "Absolute residual", y= "Density", fill = "Sex") +
+  theme(legend.position = "bottom", 
+        legend.key.spacing.x = unit(0.5, 'cm')) -> hist_residuals
 hist_residuals
 
 ##### combine ####
