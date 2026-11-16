@@ -1,0 +1,6 @@
+parameter,median,ci_95,ci_80
+b_scaledays_before,0.4,-0.12, 0.94,0.04, 0.75
+b_scaleage_first_repro,0.27,-0.3, 0.85,-0.12, 0.66
+b_scaleAge,-1.12,-1.93, -0.37,-1.65, -0.61
+b_scalemean_SAM_before_sampling,0.16,-0.21, 0.47,-0.07, 0.36
+b_scalesMLH_39msat,-0.07,-0.34, 0.24,-0.24, 0.14
