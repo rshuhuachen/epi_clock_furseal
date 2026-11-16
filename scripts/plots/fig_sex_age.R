@@ -231,7 +231,7 @@ fig1 <- cowplot::plot_grid(pca_plot_age, volcano_age, prop_sig_plot_age,
                            align = "hv", axis = "lb")
 fig1
 
-ggsave(fig1, file = "plots/main/fig1.png", width = 18, height=18)
+ggsave(fig1, file = "plots/main/fig1.png", width = 20, height=16)
 
 ggsave(pca_plot_age, file = "plots/main/fig1a.png", width = 6, height=6)
 ggsave(volcano_age, file = "plots/main/fig1b.png", width = 6, height=6)
