@@ -122,22 +122,24 @@ results$age$BP$scatter +
   theme(plot.margin = margin(0.75,0.75,0.75,0.75, "cm"),
         panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
         panel.background = element_blank(), 
+        panel.border = element_rect(colour = "black"),
         axis.title = element_blank(),
         legend.position="none")+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
-  scale_color_manual(values=plasma(5)[-c(5)]) + labs(title ="a) Age-associated CpG sites") -> plot_age
+  scale_color_manual(values=plasma(5)[-c(5)]) + labs(title ="a) Age-sensitive CpG sites") -> plot_age
 plot_age
 
 results$sex$BP$scatter + 
   theme(plot.margin = margin(0.75,0.75,0.75,0.75, "cm"),
         panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
         panel.background = element_blank(), 
+        panel.border = element_rect(colour = "black"),
         axis.title = element_blank(),
         legend.position="none")+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
-  scale_color_manual(values=plasma(12)[-c(11,12)])+ labs(title ="b) Sex-associated CpG sites")-> plot_sex
+  scale_color_manual(values=plasma(12)[-c(11,12)])+ labs(title ="b) Sex-sensitive CpG sites")-> plot_sex
 
 plot_sex
 
@@ -146,8 +148,8 @@ results$inter$BP$scatter +
         panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
         panel.background = element_blank(), 
         axis.title = element_blank(),
-        legend.position="none",
-        text = element_text(size=24))+
+        panel.border = element_rect(colour = "black"),
+        legend.position="none")+
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   scale_y_continuous(expand = expansion(mult = 0.15))+ 
   scale_color_manual(values=plasma(10)[-c(9,10)]) + labs(title ="c) CpG sites showing an interaction between sex and age") -> plot_inter
