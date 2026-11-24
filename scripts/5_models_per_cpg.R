@@ -2,7 +2,7 @@
 
 ### 1: load packages and data ####
 # packages
-pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, ggplot2, lme4, lmerTest, colorBlindness)
+pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, ggplot2, lme4, lmerTest, colorBlindness, gaston)
 
 # set theme
 source("scripts/theme_ggplot.R")
@@ -38,6 +38,28 @@ source("scripts/functions/age_sex_modelpercpg.R") # this excludes the two ID wit
 out_lmer_raw <- parallel::mclapply(list_betas, function_model_lmer, mc.cores=8) 
 out_lmer <- do.call(rbind.data.frame, out_lmer_raw)
 out_lmer[,c(2:ncol(out_lmer))] <- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)
+
+save(out_lmer, file = "output/preprocess/lmer_out_raw.RData")
+
+# calculate lambda
+p_age <- out_lmer$age_pval
+p_age <- p_age[!is.na(p_age)]
+chisq_age <- qchisq(p_age, df = 1, lower.tail = FALSE)
+lambda_age <- median(chisq_age) / qchisq(0.5, df = 1)
+lambda_age
+
+p_sex <- out_lmer$sex_pval
+p_sex <- p_sex[!is.na(p_sex)]
+chisq_sex <- qchisq(p_sex, df = 1, lower.tail = FALSE)
+lambda_sex <- median(chisq_sex) / qchisq(0.5, df = 1)
+lambda_sex
+
+p_inter <- out_lmer$inter_pval
+p_inter <- p_inter[!is.na(p_inter)]
+chisq_inter <- qchisq(p_inter, df = 1, lower.tail = FALSE)
+lambda_inter <- median(chisq_inter) / qchisq(0.5, df = 1)
+lambda_inter
+
 
 ### make volcano plots
 out_lmer$age_qval <- p.adjust(out_lmer$age_pval, method="fdr", n = nrow(out_lmer))

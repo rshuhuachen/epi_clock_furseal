@@ -269,6 +269,19 @@ load("output/pups_per_mom_data.RData")
 load("output/tenure_data.RData")
 load("output/pups_weight.RData")
 
+### residuals ####
+residuals <- rbind(data.frame("SID" = pups_per_mom$SID, "res" = pups_per_mom$residual_predictions, "sex" = "F", "age" = pups_per_mom$Age),
+                   data.frame("SID" =tenure$SID, "res" = tenure$residual_predictions, sex = "M", "age" = tenure$Age))
+
+library("plotrix")
+
+mean(abs(residuals$res[which(residuals$sex == "F")]), na.rm=T)
+std.error(abs(residuals$res[which(residuals$sex == "F")]), na.rm=T)
+mean(abs(residuals$res[which(residuals$sex == "M")]), na.rm=T)
+std.error(abs(residuals$res[which(residuals$sex == "M")]), na.rm=T)
+
+summary(lm(abs(res) ~ sex + age, data = residuals))
+
 ##### effect of age on residual? ######
 summary(lm(residual_predictions ~ Age, data = tenure)) # older, lower residual
 summary(lm(residual_predictions ~ Age, data = pups_per_mom)) # older, lower residual

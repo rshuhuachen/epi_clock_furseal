@@ -1,5 +1,0 @@
-[2026-06-08 11:09:16 UTC] (vistor@pid9996/rchen.home) (Task 1/1): Number of threads available: 1
-[2026-06-08 11:09:16 UTC] (vistor@pid9996/rchen.home)  - Executing bowtie using 1 cores. Parameters:
-[2026-06-08 11:09:16 UTC] (vistor@pid9996/rchen.home)    '/Users/vistor/Documents/Work/GitHub/postdoc/epi_clock_furseal/data/refgenome/arcgaz_anc_h1.fa.Rbowtie/bowtieIndex' '/Users/vistor/Documents/Work/GitHub/postdoc/epi_clock_furseal/data/chip/probeseqs.fa' -k 2 -v 3 -f -S -p 1 '/var/folders/r5/99jr6dyx49z0n2pmycgg308h0000gq/T//RtmpSpV2Ub/probeseqs.fa270c7c6232d4.sam'
-[2026-06-08 11:09:44 UTC] (vistor@pid9996/rchen.home) (Task 1/1): Converting sam file to sorted bam file:/var/folders/r5/99jr6dyx49z0n2pmycgg308h0000gq/T//RtmpSpV2Ub/probeseqs.fa270c7c6232d4.sam
-[2026-06-08 11:09:45 UTC] (vistor@pid9996/rchen.home) (Task 1/1): Genomic alignments have been successfully created.

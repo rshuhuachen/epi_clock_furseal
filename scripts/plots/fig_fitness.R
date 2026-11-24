@@ -10,6 +10,9 @@ load("output/pups_weight.RData")
 load(file = "output/fitness/brm_females_combined.RData")
 load(file = "output/fitness/brm_males_combined.RData")
 
+r2_bayes(brm_f)
+r2_bayes(brm_m)
+
 # extract intervals
 beta_vars_f <- variables(brm_f)[grep("^b_", variables(brm_f))]
 beta_vars_f <- beta_vars_f[-c(1)] # remove the intercept
