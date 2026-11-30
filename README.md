@@ -87,3 +87,57 @@ They are numbered in the order in which they should be executed
 ## Session info
 
 `{r session-info, echo=FALSE} sessionInfo()`
+
+## Session info
+
+```
+R version 4.6.2 (2026-10-29)
+Platform: x86_64-pc-linux-gnu
+Running under: Ubuntu 24.04.4 LTS
+
+Matrix products: default
+BLAS:   /usr/lib/x86_64-linux-gnu/blas/libblas.so.3.12.0 
+LAPACK: /usr/lib/x86_64-linux-gnu/lapack/liblapack.so.3.12.0  LAPACK version 3.12.0
+
+locale:
+ [1] LC_CTYPE=en_US.UTF-8       LC_NUMERIC=C               LC_TIME=en_US.UTF-8       
+ [4] LC_COLLATE=en_US.UTF-8     LC_MONETARY=en_US.UTF-8    LC_MESSAGES=en_US.UTF-8   
+ [7] LC_PAPER=en_US.UTF-8       LC_NAME=C                  LC_ADDRESS=C              
+[10] LC_TELEPHONE=C             LC_MEASUREMENT=en_US.UTF-8 LC_IDENTIFICATION=C       
+
+time zone: Europe/Berlin
+tzcode source: system (glibc)
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] plotrix_3.8-14    ggsci_5.2.0       prismatic_1.1.2   viridis_0.6.5     viridisLite_0.4.3
+ [6] brms_2.23.0       Rcpp_1.1.1-1.1    lme4_2.0-6        Matrix_1.7-5      data.table_1.18.4
+[11] readxl_1.5.0.1    lubridate_1.9.5   forcats_1.0.1     stringr_1.6.0     dplyr_1.2.1      
+[16] purrr_1.2.2       readr_2.2.0       tidyr_1.3.2       tibble_3.3.1      ggplot2_4.0.3    
+[21] tidyverse_2.0.0  
+
+loaded via a namespace (and not attached):
+ [1] tidyselect_1.2.1     farver_2.1.2         loo_2.10.1           S7_0.2.2            
+ [5] fastmap_1.2.0        TH.data_1.1-5        tensorA_0.36.2.1     pacman_0.5.1        
+ [9] digest_0.6.39        timechange_0.4.0     estimability_2.0.0   lifecycle_1.0.5     
+[13] survival_3.8-6       magrittr_2.0.5       posterior_1.7.0      compiler_4.6.2      
+[17] rlang_1.2.0          tools_4.6.2          knitr_1.51           labeling_0.4.3      
+[21] bridgesampling_1.2-1 RColorBrewer_1.1-3   BiocParallel_1.46.0  abind_1.4-8         
+[25] multcomp_1.4-30      numDeriv_2016.8-1.1  withr_3.0.2          grid_4.6.2          
+[29] xtable_1.8-8         colorspace_2.1-3     emmeans_2.0.4        scales_1.4.0        
+[33] MASS_7.3-65          dichromat_2.0-1      cli_3.6.6            mvtnorm_1.3-7       
+[37] rmarkdown_2.31       reformulas_0.4.4     generics_0.1.4       otel_0.3.0          
+[41] RcppParallel_6.2.1   rstudioapi_0.19.0    tzdb_0.5.0           minqa_1.2.8         
+[45] splines_4.6.2        bayesplot_1.16.0     parallel_4.6.2       cellranger_1.1.0    
+[49] matrixStats_1.5.0    vctrs_0.7.3          boot_1.3-32          sandwich_3.1-1      
+[53] gridGraphics_0.5-1   hms_1.1.4            colorBlindness_0.1.9 glue_1.8.1          
+[57] nloptr_2.2.1         codetools_0.2-20     cowplot_1.2.0        distributional_0.9.0
+[61] stringi_1.8.7        gtable_0.3.6         lmerTest_3.2-1       pillar_1.11.1       
+[65] htmltools_0.5.9      Brobdingnag_1.3-1    R6_2.6.1             Rdpack_2.6.6        
+[69] evaluate_1.0.5       lattice_0.22-9       rbibutils_2.4.1      backports_1.5.1     
+[73] rstantools_2.7.1     coda_0.19-4.1        gridExtra_2.3.1      nlme_3.1-169        
+[77] checkmate_2.3.4      xfun_0.57            mgcv_1.9-4           zoo_1.8-15          
+[81] pkgconfig_2.0.3     
+```
