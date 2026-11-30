@@ -2,9 +2,7 @@ pacman::p_load(Rsamtools, GenomicAlignments, genomation,
                GenomicFeatures, rtracklayer, tibble)
 pacman::p_load(Biostrings, stringr, dplyr, data.table, genomation)
 
-## ============================================================
 ## 0. Run BLAST (probe/source sequence only)
-## ============================================================
 
 # 1. Build a BLAST database from your reference genome
 system("makeblastdb -in data/refgenome/arcgaz_anc_h1.fa -dbtype nucl -out data/refgenome/reference_db")
@@ -29,9 +27,7 @@ system("blastn -query data/chip/probeseqs.fa \
 -word_size 11 \
 -num_threads 4")
 
-## ============================================================
-## QC + filtering of BLAST alignments
-## ============================================================
+### QC + filtering of BLAST alignments ####
 
 ## 1. Read in BLAST results
 blast <- read.delim("output/probe_alignment/blast_probe_alignments.txt", header = FALSE, comment.char = "#",
@@ -40,7 +36,7 @@ blast <- read.delim("output/probe_alignment/blast_probe_alignments.txt", header 
                                   "q_start", "q_end", "s_start", "s_end",
                                   "evalue", "bit_score"))
 
-## Add strand info: if s_start > s_end, hit is on the reverse strand
+# Add strand info: if s_start > s_end, hit is on the reverse strand
 blast <- blast %>%
   mutate(strand = ifelse(s_start > s_end, "-", "+"))
 
@@ -118,9 +114,7 @@ write.csv(unique_hits, "data/chip/probe_unique_best_hits.csv", row.names = FALSE
 write.csv(ambiguous_hits, "data/chip/probe_ambiguous_hits.csv", row.names = FALSE)
 write.csv(per_probe_summary, "output/probe_alignment/probe_mapping_summary.csv", row.names = FALSE)
 
-## ============================================================
-## FINAL USABLE PROBE LIST
-## ============================================================
+## FINAL USABLE PROBE LIST ####
 ## No design-sequence "rescue" step: a probe is usable if and only if it
 ## had one unambiguous best hit. Ambiguous/no-hit probes are excluded.
 
@@ -140,10 +134,7 @@ cat("Excluded (ambiguous or no hit):", nrow(excluded_probes), "\n")
 write.csv(usable_probes, "output/probe_alignment/probes_final_usable_with_coords.csv", row.names = FALSE)
 write.csv(excluded_probes, "output/probe_alignment/probes_excluded_final.csv", row.names = FALSE)
 
-## ============================================================
-## PLOTS (QC figures)
-## ============================================================
-
+#### plots ####
 source("scripts/theme_ggplot.R")
 
 ## Plot 1: distribution of number of hits per probe (multiplicity)
@@ -188,9 +179,7 @@ ggsave("plots/probes/plot_identity_vs_coverage.png", p3, width = 6, height = 4, 
 ggsave("plots/probes/plot_mapping_outcome.png", p4, width = 6, height = 4, dpi = 300)
 ggsave("plots/probes/plot_evalue_distribution.png", p5, width = 6, height = 4, dpi = 300)
 
-## ============================================================
-## Extract exact location of the CpG site
-## ============================================================
+## Extract exact location of the CpG site ####
 ## The probe (SourceSeq) sequence is constructed to always END exactly
 ## at the CpG - its last two bases are the "CG" - regardless of which
 ## genomic strand it hits. So the CpG's position within the aligned
@@ -198,24 +187,18 @@ ggsave("plots/probes/plot_evalue_distribution.png", p5, width = 6, height = 4, d
 ## or worry about flank symmetry at all, since that machinery was only
 ## ever needed for the (now removed) design-sequence rescue case.
 
-# -----------------------------
 # 1. LOAD FINAL USABLE PROBE SET (already has s_start/strand etc.)
-# -----------------------------
 
 usable <- read.csv("output/probe_alignment/probes_final_usable_with_coords.csv", stringsAsFactors = FALSE)
 
-# -----------------------------
 # 2. LOAD FULL BEST-HIT TABLE (need q_start/q_end/probe_length too)
-# -----------------------------
 
 source_hits <- read.csv("data/chip/probe_unique_best_hits.csv", stringsAsFactors = FALSE) %>%
   dplyr::select(probe_id = query_acc_ver,
                 q_start, q_end, s_start, s_end,
                 strand, probe_length)
 
-# -----------------------------
 # 3. CpG-IN-QUERY POSITION + GENOMIC POSITION
-# -----------------------------
 ## For query position i (1-based), BLAST reports q_start/q_end in the
 ## query's original (un-flipped) orientation; strand is conveyed via
 ## s_start vs s_end:
@@ -241,9 +224,7 @@ if (any(df$CpG_outside_alignment, na.rm = TRUE)) {
       "- their CpG_genomic_pos is an extrapolation, treat with caution.\n")
 }
 
-# -----------------------------
 # 4. FINAL OUTPUT
-# -----------------------------
 
 result <- df %>%
   left_join(usable %>% dplyr::select(probe_id, chr), by = "probe_id") %>%
@@ -254,9 +235,7 @@ write.csv(result, "output/probe_alignment/aligned_CpG_positions_final.csv",
 
 head(result)
 
-## ============================================================
-## Add annotation
-## ============================================================
+#### Add annotation ####
 ## Gene regions
 
 cpgs <- result %>% dplyr::select(c("probe_id", "chr", "CpG_genomic_pos")) %>%

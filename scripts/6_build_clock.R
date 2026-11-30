@@ -1,14 +1,7 @@
-### ============================================================
-### Epigenetic clock analysis pipeline
+### In this script, we design the epigenetic clock pipeline, consisting of 3 steps:
 ### 1. All-CpG clock (CV, final model, plots, bootstrap, core CpGs)
-### 2. LOOCV vs. LOIOCV performance comparison
+### 2. LOOCV vs. LOIOCV performance comparison - only LOOCV in MS
 ### 3. Male-specific and female-specific clocks (LOOCV, if it wins)
-### 4. Adult-only clock (LOOCV, if it wins) - expected to perform worse
-### 5. Repeated-individual (male) core-CpG trajectory plots
-###
-### See clock_analysis_autosomal.R for the separate autosomal-only
-### (sex-chromosome-removed) comparison analysis.
-### ============================================================
 
 pacman::p_load(sesame, data.table, dplyr, tidyr, tibble, stringr, readr,
                readxl, glmnet, ggplot2, lme4)
@@ -27,9 +20,7 @@ load("data/metadata_corrected.RData")
 matrix <- as.data.frame(t(betas_filtered[, -1]))
 colnames(matrix) <- betas_filtered$Probe_ID
 
-## ============================================================
-## STEP 1 & 2: All CpGs - LOOCV vs LOIOCV
-## ============================================================
+## STEP 1 & 2: All CpGs - LOOCV vs LOIOCV ####
 
 all_data <- subset_samples(matrix, meta, ids = rownames(matrix))
 x <- all_data$x
@@ -51,7 +42,7 @@ samples <- results_all$samples
 best_method <- results_all$best_method
 core_cpgs <- results_all$core_cpgs
 
-## ---- Sex effect on residuals (all-CpG clock) ----
+## Sex effect on residuals (all-CpG clock) 
 
 ggplot(samples, aes(x = Age, y = pred_loocv, col = Sex, fill = Sex)) + 
   geom_point(size = 2, shape = 21) + 
@@ -70,10 +61,8 @@ print(summary(lm(abs(residual_loocv) ~ Sex + Age, data = samples)))
 out_all <- readRDS("output/output_loocv_glmnet_allsamples.rds")
 
 ### LOOCV had alpha = 0 so all CpGs were retained, further filter
-## ============================================================
 ## POST-HOC: condense the all-samples LOOCV core CpG set using
 ## standardized effect size (|coefficient| x SD across samples).
-## ============================================================
 ## LOOCV picked alpha = 0 (ridge), which doesn't zero out coefficients -
 ## so core_cpgs$loocv (stability-filtered) still has ~22,000 CpGs, all at
 ## stability = 1. This isn't run automatically anywhere else; run it here,
@@ -91,9 +80,7 @@ core_cpgs$loocv_sub <- head(core_cpgs$loocv, 1000) # <- cutoff of 1000
 core_loocv <- core_cpgs$loocv_sub
 save(core_loocv, file = "output/clock/core_cpgs_loocv_allsamples.RData")
 
-## ============================================================
-## STEP 3: Sex-specific clocks
-## ============================================================
+## STEP 3: Sex-specific clocks ####
 
 if (best_method == "loocv") {
   

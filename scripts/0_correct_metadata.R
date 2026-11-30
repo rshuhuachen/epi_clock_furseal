@@ -37,10 +37,10 @@ rm(meta_lab)
 # add this info by appending the unique ID for each unique Sample ID (SID)
 # this info is stored across a few different sheets that contain fitness data, load them as below
 
-fitness_male <- readxl::read_excel("data/days_ashore_epi_males.xlsx")
+fitness_male <- readxl::read_excel("data/fitness/days_ashore_epi_males.xlsx")
 ids_male <- fitness_male[,c("SampleID", "uniqueID")]
 
-fitness_male2 <- readxl::read_excel("data/fitness_data_epi_males[87].xlsx")
+fitness_male2 <- readxl::read_excel("data/fitness/fitness_data_epi_males[87].xlsx")
 ids_male2 <- fitness_male2[,c("SampleID", "uniqueID")]
 
 fitness_female <- readxl::read_excel("data/Wrangled_metadata_2025.xlsx")
@@ -77,25 +77,3 @@ meta <- left_join(meta, ids_sub, by = c("SID" = "SampleID"))
 #### save updated and corrected metadata file ####
 
 save(meta, file = "data/metadata_corrected.RData")
-
-
-## prep for supp table
-load(file = "data/metadata_corrected.RData")
-load("output/pups_per_mom_data.RData")
-load("output/tenure_data.RData")
-load("output/pups_weight.RData")
-
-birthyear_pup <- as.data.frame(cbind(pups$SID, pups$PupBirthyear, pups$PupBirthyear))
-birthyear_f <- pups_per_mom %>% select(c("SID", "year", "birthyear"))
-birthyear_m <- tenure %>% select(c("SID", "Year", "PupBirthyear"))
-
-names(birthyear_pup) <- c("SID", "sampling_year", "birth_year")
-names(birthyear_f) <- c("SID", "sampling_year", "birth_year")
-names(birthyear_m) <- c("SID", "sampling_year", "birth_year")
-
-birthyear <- rbind(birthyear_pup, birthyear_f, birthyear_m)
-meta_clean <- meta %>% select(c("SID", "uniqueID", "Sex", "Age"))
-meta_clean <- left_join(meta_clean, birthyear, by = "SID")
-meta_clean <- arrange(meta_clean, uniqueID)
-
-write.csv(meta_clean, file = "data/metadata_table_supps.csv", quote=F, row.names=F)

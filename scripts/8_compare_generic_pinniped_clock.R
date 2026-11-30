@@ -1,3 +1,4 @@
+## Here, we test how well the generic pinniped clock would predict age in our samples
 #### Compare pinniped clock ######
 pinni <- readxl::read_excel("data/robeck_etal_epiclock_pinnipeds.xlsx", sheet=1, col_names = F)
 load("data/preprocessed/betas_filtered.RData")

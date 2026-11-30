@@ -1,4 +1,4 @@
-### Here, we create the clean and pre-processed data file used for analyses ####
+### Here, we create the clean and pre-processed data file used for analysis ####
 
 ### 1: load packages ####
 pacman::p_load(sesame, data.table, dplyr, stringr, readr, readxl, glmnet, ggplot2)

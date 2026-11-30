@@ -16,3 +16,5 @@ chip
 package
 /.quarto/
 .positai
+output/clock/*.RData
+output/clock/*.RData

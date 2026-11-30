@@ -1,4 +1,4 @@
-#### Model with DMS ####
+#### Model per CpG using lmers ####
 
 ### 1: load packages and data ####
 # packages
@@ -34,7 +34,7 @@ list_betas <- betas_long %>% group_split(Probe_ID)
 
 ## load function that tests for age and sex effects
 ### run the model in parallel per CpG site (list item)
-source("scripts/functions/age_sex_modelpercpg.R") # this excludes the two ID with unclear sex
+source("scripts/functions/age_sex_modelpercpg.R") 
 out_lmer_raw <- parallel::mclapply(list_betas, function_model_lmer, mc.cores=8) 
 out_lmer <- do.call(rbind.data.frame, out_lmer_raw)
 out_lmer[,c(2:ncol(out_lmer))] <- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)

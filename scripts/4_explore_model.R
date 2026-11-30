@@ -88,7 +88,7 @@ pca_data <- left_join(pca_data, meta, by = "SID")
 pacman::p_load(colorBlindness)
 save(pca_data, file = "output/clock/pca_output.RData")
 
-# plot bp_load()# plot by different things
+# plot by different things
 ggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Sex), size = 3, ) + 
   labs(x = "PC1", y = "PC2") +
   scale_color_viridis_d(option="viridis")  -> pca_plot_sex

@@ -1,11 +1,9 @@
-# here we do a semantic similarity analysis. 
-# there are 3 analyses and 2 terms outputted by GOrilla, we loop over them
+## here we do a semantic similarity analysis. 
+## there are 3 analyses and 2 terms outputted by GOrilla, we loop over them
 
 pacman::p_load(readxl,tidyverse,rrvgo, org.Hs.eg.db)
 
-# --------------------------------------------------
 # Settings
-# --------------------------------------------------
 
 traits <- c("age", "sex", "inter")
 ontologies <- c("BP") #could also add MF
@@ -13,9 +11,7 @@ ontologies <- c("BP") #could also add MF
 input_dir <- "output/go_out"
 
 
-# --------------------------------------------------
 # Function to run one rrvgo analysis
-# --------------------------------------------------
 
 run_rrvgo <- function(trait, ontology) {
   
@@ -91,9 +87,7 @@ run_rrvgo <- function(trait, ontology) {
 }
 
 
-# --------------------------------------------------
-# Run all 6 analyses
-# --------------------------------------------------
+# Run all  analyses
 
 results <- list()
 

@@ -1,4 +1,5 @@
-### packages
+## here, we annotate the probes and investigate which ones are sex-linked etc.
+### load packages
 
 pacman::p_load(tidyverse, data.table)
 

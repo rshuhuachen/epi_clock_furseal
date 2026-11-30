@@ -1,22 +1,27 @@
+## Here, we prepare the fitness data for males and females
+## and then test how EAA is related to fitness proxies / reproductive investment
+
+### load packages ####
 pacman::p_load(readxl, dplyr, data.table, tibble, ggplot2, lme4, brms)
+
+### load data ####
 load(file = "data/metadata_corrected.RData") 
-fitness <- read_excel("data/fitness_data_epi_males[87].xlsx")
-effort <- read_excel("data/days_ashore_epi_males.xlsx")
+fitness <- read_excel("data/fitness/fitness_data_epi_males[87].xlsx")
+effort <- read_excel("data/fitness/days_ashore_epi_males.xlsx")
 inbreeding <- fread("data/smlh_Froh.txt")
 msat <- read_excel("data/sMLH_msats_all_genotyped_individuals.xlsx")
-pat <- read_excel("data/n_paternities_males_per_year_per_male.xlsx")
-#data_f <- read_excel("data/Wrangled_metadata_2025.xlsx")
-females <- subset(meta, Sex == "Female" & Age > 0)
+pat <- read_excel("data/fitness/n_paternities_males_per_year_per_male.xlsx")
+#data_f <- read_excel("data/Wrangled_metadata_2025.xlsx") # old file from 2025, 2026 is more updated
+females <- subset(meta, Sex == "Female" & Age > 0) 
 mother_ids <- females[,c("SID", "Age")]
 data_f <- read_excel("data/Wrangled_metadata_2026_new.xlsx")
 
-#msat_fem <- subset(msat, SampleID %in% pups_per_mom$SID)
+### load theme and clock helper functions ####
 source("scripts/theme_ggplot.R")
 source("scripts/functions/clock_helpers.R")
 
 #### Prep data #####
-#### SAM data ####
-#~~ Add SAM index to the df with male counts per year
+# Add SAM index to the df with male counts per year
 sam <- read.table("data/newsam.1957.2007.seas.txt", header = T) %>%
   rownames_to_column("year") %>%
   mutate(year = as.numeric(year)) %>%
@@ -32,6 +37,8 @@ detrend <- function(x) resid(lm(x ~ seq(x)))
 sam$detrended_annual_mean <- detrend(sam$annual_mean) # where you pass annual SAM values from the entire time series
 
 #### Prep male data ####
+
+# NB this fitness dataframe contains parameters not used in the manuscript, we only focus on paternities
 
 # adults only
 males <- subset(meta, Sex == "Male" & Age > 0)
@@ -106,7 +113,7 @@ tenure <- left_join(tenure, sam, by = c("PupBirthyear" = "year")) # birthyear
 
 ## Estrous
 # number of females in estrous in a season in a male's territory
-estrous <- readxl::read_excel("data/n_estrous_females_per_year_per_male.xlsx")
+estrous <- readxl::read_excel("data/fitness/n_estrous_females_per_year_per_male.xlsx")
 
 estrous_cum <- estrous %>%
   arrange(uniqueID, Season) %>%
@@ -120,7 +127,7 @@ tenure <- left_join(tenure, estrous_cum, by = c("uniqueID", "SamplingYear" = "Se
 
 ## Unique neighbours
 # this parameter -> how many unique other males are in within 2m radius of the focal male within a season
-neighbours <- readxl::read_excel("data/n_unique_neighbours_epi_males.xlsx")
+neighbours <- readxl::read_excel("data/fitness/n_unique_neighbours_epi_males.xlsx")
 
 neighbours_cum <- neighbours %>%
   arrange(uniqueID, Season) %>%
@@ -144,7 +151,7 @@ pat_cum <- pat %>%
 tenure <- left_join(tenure, pat_cum, by = c("uniqueID" = "uniqueID_dad", "SamplingYear" = "ConceptionYr"))
 
 ## save file
-save(tenure, file = "output/tenure_data.RData")
+save(tenure, file = "output/fitness/tenure_data.RData")
 
 #### Prep female data ####
 
@@ -246,9 +253,9 @@ pups_per_mom <- pups_per_mom %>% mutate(age_cat = as.factor(case_when(Age == 0 ~
 # add froh
 pups_per_mom <- left_join(pups_per_mom, inbreeding[,c("SID", "sMLH_39msat", "Froh")], by = c("SID"))
 
-save(pups_per_mom, file = "output/pups_per_mom_data.RData")
+save(pups_per_mom, file = "output/fitness/pups_per_mom_data.RData")
 
-#### Pups ####
+#### Pups #### not analysed in MS
 
 pups <- subset(meta, Age == 0)
 pups <- left_join(pups[,c("SID", "Sex")], data_f[,c("PupTissueID", "PupWeight", "PupBirthyear")], by = c("SID" = "PupTissueID"))
@@ -258,16 +265,15 @@ out_all <- data.frame(sample_id = out_all$sample_id, predictions = out_all$predi
 out_all <- add_age_accel(out_all, "predictions", age_col = "observed")
 
 pups <- left_join(pups, out_all, by = c("SID" = "sample_id"))
-save(pups, file = "output/pups_weight.RData")
+save(pups, file = "output/fitness/pups_weight.RData")
 
 #### Fitness models ####
 # male data = tenure
 # female data = pups_per_mom 
 
 # load fitness data
-load("output/pups_per_mom_data.RData")
-load("output/tenure_data.RData")
-load("output/pups_weight.RData")
+load("output/fitness/pups_per_mom_data.RData")
+load("output/fitness/tenure_data.RData")
 
 ### residuals ####
 residuals <- rbind(data.frame("SID" = pups_per_mom$SID, "res" = pups_per_mom$residual_predictions, "sex" = "F", "age" = pups_per_mom$Age),
@@ -282,181 +288,7 @@ std.error(abs(residuals$res[which(residuals$sex == "M")]), na.rm=T)
 
 summary(lm(abs(res) ~ sex + age, data = residuals))
 
-##### effect of age on residual? ######
-summary(lm(residual_predictions ~ Age, data = tenure)) # older, lower residual
-summary(lm(residual_predictions ~ Age, data = pups_per_mom)) # older, lower residual
-
-ggplot(tenure, aes(x = Age, y = residual_predictions)) + geom_point() + geom_smooth(method='lm')
-ggplot(pups_per_mom, aes(x = Age, y = residual_predictions)) + geom_point() + geom_smooth(method='lm')
-
-##### is there an effect of SAM on the residuals? ####
-
-summary(lm(residual_predictions ~ annual_mean, data = tenure)) #NS
-summary(lm(residual_predictions ~ detrended_annual_mean, data = tenure)) #NS
-
-summary(lm(residual_predictions ~ annual_mean, data = pups_per_mom)) #NS
-summary(lm(residual_predictions ~ detrended_annual_mean, data = pups_per_mom)) #NS
-
-summary(lm(residual_predictions ~ mean_SAM_before_sampling, data = tenure)) #NS, small trend
-summary(lm(residual_predictions ~ mean_dSAM_before_sampling, data = tenure)) #NS
-
-summary(lm(residual_predictions ~ mean_SAM_before_sampling, data = pups_per_mom)) #NS
-summary(lm(residual_predictions ~ mean_dSAM_before_sampling, data = pups_per_mom)) #NS
-
-##### is there an effect of inbreeding on the residuals? ####
-
-summary(lm(residual_predictions ~ sMLH_39msat, data = tenure)) # ns
-
-summary(lm(residual_predictions ~ Froh, data = pups_per_mom)) # ns
-
-#### bayesian ###
-iter = 1000000
-thin = 1000
-warm = 500000
-
-# brm_inbreeding_m <- brm(residual_predictions ~ sMLH_39msat, 
-#                         data = tenure,
-#                         family = "Gaussian",
-#                         prior = prior(normal(0,1), class = b),
-#                         cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
-#                         iter = iter, thin = thin, warmup = warm, seed = 1908)
-# 
-# save(brm_inbreeding_m, file = "fitness/brm_inbreeding_m.RData")
-# brm_inbreeding_f <- brm(residual_predictions ~ Froh, 
-#                         data = pups_per_mom,
-#                         family = "Gaussian",
-#                         prior = prior(normal(0,1), class = b),
-#                         cores =8, control = list(adapt_delta = 0.99, max_treedepth = 15),
-#                         iter = iter, thin = thin, warmup = warm, seed = 1908)
-# 
-# save(brm_inbreeding_f, file = "fitness/brm_inbreeding_f.RData")
-
-
-# combined?
-tenure$Sex <- "Male"
-pups_per_mom$Sex <- "Female"
-inbreeding2 <- rbind(tenure[,c("SID", "residual_predictions", "sMLH_39msat", "Sex", "Age")],
-                     pups_per_mom[,c("SID", "residual_predictions", "sMLH_39msat", "Sex", "Age")])
-
-summary(lm(residual_predictions ~ sMLH_39msat + Sex + Age, data = inbreeding2)) # ns
-
-##### male models ####
-ggplot(tenure, aes(x = residual_predictions)) + geom_histogram() #pretty normal distribution
-
-# days onshore
-m_males_days <- lm(residual_predictions ~ days_before + Age, data = tenure)
-summary(m_males_days) # ns
-
-# years onshore
-m_males_years <- lm(residual_predictions ~ years_before + Age, data = tenure)
-summary(m_males_years) # ns
-
-# age at first repro
-summary(lm(residual_predictions ~ age_first_repro + Age, data = tenure)) # ns
-
-# unique neighbours
-summary(lm(residual_predictions ~ neighbours_before + Age, data = tenure)) # ns
-
-# estrous
-summary(lm(residual_predictions ~ estrous_before + Age, data = tenure)) # positive tendency (p = 0.07)
-
-# paternity
-tenure$pups_before[is.na(tenure$pups_before)] <- 0
-summary(lm(residual_predictions ~ pups_before + Age, data = tenure)) # NS
-nrow(subset(tenure, !is.na(residual_predictions) & !is.na(Age))) # n = 68
-nrow(subset(tenure, !is.na(pups_before) & !is.na(Age))) # n = 15
-
-# combine in model
-cor.test(tenure$years_before, tenure$days_before) # highly correlated
-cor.test(tenure$years_before, tenure$estrous_before) # not correlated
-cor.test(tenure$days_before, tenure$estrous_before) # correlated
-cor.test(tenure$estrous_before, tenure$age_first_repro) # not correlated
-cor.test(tenure$estrous_before, tenure$pups_before) # positively correlated
-cor.test(tenure$days_before, tenure$pups_before) # positively correlated
-cor.test(tenure$age_first_repro, tenure$pups_before, method = "spearman") # not correlated
-cor.test(pups_per_mom$age_first_repro, pups_per_mom$pups_before, method = "spearman") # not correlated
-
-summary(lm(residual_predictions ~ estrous_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = tenure)) # positive tendency (p = 0.07)
-summary(lm(residual_predictions ~ days_before + age_first_repro + Age, data = tenure)) # days before p = 0.04
-summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = tenure)) # positive tendency (p = 0.07)
-summary(lm(residual_predictions ~ pups_before + estrous_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = tenure)) # positive tendency (p = 0.07)
-
-# plot
-predict <- subset(tenure, !is.na(residual_predictions))
-predict$fitted_residual_loocv <- predict(m_males_days)
-ggplot(predict, aes(x = days_before, y = fitted_residual_loocv)) +
-  geom_point() + geom_smooth(method='lm')
-
-# plot fitted values
-predict_m <- subset(tenure, !is.na(residual_predictions) & !is.na(estrous_before))
-predict_m$estr_adj <- resid(lm(estrous_before ~ Age, data = predict_m))
-predict_m$pred_resid <- resid(lm(residual_predictions ~ Age, data = predict_m))
-
-ggplot(predict_m, aes(x = estr_adj, y = pred_resid)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = TRUE, level = 0.95, col = "darkblue") +
-  labs(x = "Adjusted number of days a territory with an estrous male was defended",
-       y = "Residual predictions (adjusted for age)")-> plot_males
-
-plot_males
-
-ggsave(plot_males, file = "plots/fitness/male_estrous_residual.png", width=8, height = 6)
-
-##### female models ###
-# model
-ggplot(pups_per_mom, aes(x = residual_predictions)) + geom_histogram()
-
-# pups before 
-summary(lm(residual_predictions ~ pups_before + Age, data = pups_per_mom)) # NS
-
-# age first repro
-m_age_first_repro_f <- lm(residual_predictions ~ age_first_repro + Age, data = pups_per_mom) # sig
-summary(m_age_first_repro_f)
-
-# combined
-cor.test(pups_per_mom$pups_before, pups_per_mom$age_first_repro) # not related
-summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + Froh, data = pups_per_mom)) # both very sig
-summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling + sMLH_39msat, data = pups_per_mom)) # both very sig
-summary(lm(residual_predictions ~ pups_before + age_first_repro + Age + mean_SAM_before_sampling, data = pups_per_mom)) # both very sig
-
-# higher age, higher EAA? because of stress early in life?
-summary(lm(residual_predictions ~ mean_dSAM_before_repro, data = tenure)) # ns
-summary(lm(residual_predictions ~ mean_dSAM_before_repro, data = pups_per_mom)) #sig!
-
-cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$Froh)
-
-cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$pups_before)
-cor.test(pups_per_mom$Froh, pups_per_mom$pups_before)
-
-cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$age_first_repro)
-cor.test(pups_per_mom$Froh, pups_per_mom$age_first_repro)
-
-cor.test(pups_per_mom$sMLH_39msat, pups_per_mom$Age)
-cor.test(pups_per_mom$Froh, pups_per_mom$Age)
-
-#mod <- (lm(age_first_repro ~ mean_SAM_before_repro, data = pups_per_mom))
-#plot(residuals(mod))
-
-#ggplot(pups_per_mom, aes(x = mean_SAM_before_repro, y = age_first_repro)) + geom_point() 
-
-#summary(lmerTest::lmer(age_first_repro ~ mean_dSAM_before_repro + (1|birthyear), data = pups_per_mom))
-#summary(lmerTest::lmer(age_first_repro ~ mean_dSAM_before_repro + (1|PupBirthyear), data = tenure))
-
-# plot fitted values
-predict_f <- subset(pups_per_mom, !is.na(residual_predictions) & !is.na(age_first_repro))
-predict_f$afr_adj <- resid(lm(age_first_repro ~ Age, data = predict_f))
-predict_f$pred_resid <- resid(lm(residual_predictions ~ Age, data = predict_f))
-
-ggplot(predict_f, aes(x = afr_adj, y = pred_resid)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = TRUE, level = 0.95, col = "darkred") +
-  labs(x = "Adjusted age at first reproduction",
-    y = "Residual predictions (adjusted for age)")-> plot_females
-
-ggsave(plot_females, file = "plots/fitness/female_AFR_residual.png", width=8, height = 6)
-
-
-#### bayes ####
+#### bayes models ####
 
 # female model
 brm_f <- brm(residual_predictions ~ (pups_before) + (age_first_repro) + (Age) + 
@@ -506,7 +338,24 @@ diagnose_brm_m$trace_beta
 diagnose_brm_m$collin_beta
 diagnose_brm_m$diverge_beta
 
+#### prep for supp table metadata ####
+load(file = "data/metadata_corrected.RData")
+load("output/fitness/pups_per_mom_data.RData")
+load("output/fitness/tenure_data.RData")
+load("output/fitness/pups_weight.RData")
 
+birthyear_pup <- as.data.frame(cbind(pups$SID, pups$PupBirthyear, pups$PupBirthyear))
+birthyear_f <- pups_per_mom %>% select(c("SID", "year", "birthyear"))
+birthyear_m <- tenure %>% select(c("SID", "Year", "PupBirthyear"))
 
+names(birthyear_pup) <- c("SID", "sampling_year", "birth_year")
+names(birthyear_f) <- c("SID", "sampling_year", "birth_year")
+names(birthyear_m) <- c("SID", "sampling_year", "birth_year")
 
+birthyear <- rbind(birthyear_pup, birthyear_f, birthyear_m)
+meta_clean <- meta %>% select(c("SID", "uniqueID", "Sex", "Age"))
+meta_clean <- left_join(meta_clean, birthyear, by = "SID")
+meta_clean <- arrange(meta_clean, uniqueID)
+
+write.csv(meta_clean, file = "data/metadata_table_supps.csv", quote=F, row.names=F)
 

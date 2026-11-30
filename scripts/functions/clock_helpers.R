@@ -1,7 +1,5 @@
 ## ============================================================
 ## Helper functions for the epigenetic clock pipeline
-## Source this alongside function_loiocv_glmnet.R (loocv_glmnet_clock,
-## loiocv_glmnet_clock) and function_bootstrap.R (bootstrap_cpg_stability)
 ## ============================================================
 
 library(dplyr)
