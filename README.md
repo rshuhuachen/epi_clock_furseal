@@ -86,10 +86,6 @@ They are numbered in the order in which they should be executed
 
 ## Session info
 
-`{r session-info, echo=FALSE} sessionInfo()`
-
-## Session info
-
 ```
 R version 4.6.2 (2026-10-29)
 Platform: x86_64-pc-linux-gnu
