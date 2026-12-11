@@ -12,7 +12,7 @@ meta <- meta %>% left_join(meta_lab, by = "SID", suffix = c("", ".correct")) %>%
                          TRUE ~ Age),
          Sex = case_when(is.na(Sex) | Sex == "" ~ Sex.correct,
                          TRUE ~ Sex)) %>%
-  select(c("SID",  "ExtBasename", "Age", "Sex", "Sentrix_Position" , "Sentrix_ID" , "Basename",
+  dplyr::select(c("SID",  "ExtBasename", "Age", "Sex", "Sentrix_Position" , "Sentrix_ID" , "Basename",
            "Plate Name", "Project", "Well Address",
            "Row", "Col", "Sample_Well", "Concentration" , "Concentration (ng/ul)")) # remove some unnecessary (NA) and redundant columns, organise to compare
 

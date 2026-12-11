@@ -60,7 +60,6 @@ chisq_inter <- qchisq(p_inter, df = 1, lower.tail = FALSE)
 lambda_inter <- median(chisq_inter) / qchisq(0.5, df = 1)
 lambda_inter
 
-
 ### make volcano plots
 out_lmer$age_qval <- p.adjust(out_lmer$age_pval, method="fdr", n = nrow(out_lmer))
 out_lmer$sex_qval <- p.adjust(out_lmer$sex_pval, method="fdr", n = nrow(out_lmer))
