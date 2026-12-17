@@ -1,0 +1,6 @@
+parameter,median,ci_95,ci_80
+b_pups_before,1.46,0.71, 2.13,0.99, 1.91
+b_age_first_repro,0.88,0.31, 1.4,0.53, 1.23
+b_Age,-1.16,-1.6, -0.71,-1.44, -0.87
+b_mean_SAM_before_sampling,0.29,-0.59, 1.13,-0.29, 0.85
+b_Froh,-0.09,-1.97, 1.93,-1.33, 1.23

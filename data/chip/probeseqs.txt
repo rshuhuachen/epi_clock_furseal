@@ -1,0 +1,2 @@
+"FileName"	"SampleName"
+"/Users/vistor/Documents/Work/GitHub/postdoc/epi_clock_furseal/data/chip/probeseqs.fa"	"probes"

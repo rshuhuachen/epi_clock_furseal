@@ -3,6 +3,7 @@
 .RData
 .Ruserdata
 
+*DS_Store
 data/Transfer.zip
 data/ResultsClock
 data/NormalizedData
@@ -13,3 +14,7 @@ output
 data
 chip
 package
+/.quarto/
+.positai
+output/clock/*.RData
+output/clock/*.RData

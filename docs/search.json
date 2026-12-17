@@ -1,0 +1,202 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Epigenetic clock fur seals",
+    "section": "",
+    "text": "On this webpage, you will find all the code used to generate the epigenetic clock for the Antarctic fur seal.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Fur seal epigenetic clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/1_filtering.html",
+    "href": "qmd/1_filtering.html",
+    "title": "2  Probe filtering",
+    "section": "",
+    "text": "3 Probe filtering\nOn this page, we will execute a number of steps to filter the methylation data to ensure we build the clock on a subset of CpG sites / probes with the highest quality.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Probe filtering</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/1_filtering.html#load-metadata",
+    "href": "qmd/1_filtering.html#load-metadata",
+    "title": "2  Probe filtering",
+    "section": "3.1 Load metadata",
+    "text": "3.1 Load metadata\nFirst, we will read in the metadata. This file contains the information of each sample: it’s ID, Age and Sex, as well as details about the lab work.\n\nload(file = \"../data/metadata_corrected.RData\")\n\nkbl(head(meta))\n\n\n\n\nSID\nID\nExtBasename\nAge\nSex\nSentrix_Position\nSentrix_ID\nBasename\nPlate Name\nProject\nWell Address\nRow\nCol\nSample_Well\nConcentration\nConcentration (ng/ul)\n\n\n\n\nAGM19045\nID6\n209617640015_R01C01\n12\nMale\nR01C01\n209617640015\n209617640015/209617640015_R01C01\n1\nP1\nA01\n1\n1\nA01\n65.62\n32.81000\n\n\nAGM17025\nID7\n209617640015_R03C02\n8\nMale\nR03C02\n209617640015\n209617640015/209617640015_R03C02\n1\nP1\nA02\n3\n2\nA02\n64.64\n32.32250\n\n\nAGM14051\nID8\n209617640022_R05C01\n9\nMale\nR05C01\n209617640022\n209617640022/209617640022_R05C01\n1\nP1\nA03\n5\n1\nA03\n70.90\n44.87250\n\n\nAGM20014\nID9\n209617640076_R01C01\n11\nMale\nR01C01\n209617640076\n209617640076/209617640076_R01C01\n1\nP1\nA04\n1\n1\nA04\n63.97\n31.98750\n\n\nAGM14015\nID10\n209617640076_R03C02\n8\nMale\nR03C02\n209617640076\n209617640076/209617640076_R03C02\n1\nP1\nA05\n3\n2\nA05\n104.82\n39.63500\n\n\nAGM19002\nID11\n209617640035_R05C01\n12\nMale\nR05C01\n209617640035\n209617640035/209617640035_R05C01\n1\nP1\nA06\n5\n1\nA06\n51.87\n34.57667\n\n\n\n\n\n\n# look at the distribution of data\ntable(meta$Age)\n\n\n 0  4  5  6  7  8  9 10 11 12 13 14 15 16 18 \n23  2  7  2  9 15 21 19  9 14  9  8  4  1  1 \n\ntable(meta$Sex)\n\n\nFemale   Male \n    53     91 \n\ntable(meta$Age, meta$Sex)\n\n    \n     Female Male\n  0      10   13\n  4       2    0\n  5       7    0\n  6       2    0\n  7       5    4\n  8       4   11\n  9       3   18\n  10      9   10\n  11      3    6\n  12      2   12\n  13      1    8\n  14      3    5\n  15      1    3\n  16      0    1\n  18      1    0\n\n# histogram of age\nggplot(data=meta, aes(x = Age)) + geom_histogram()\n\n`stat_bin()` using `bins = 30`. Pick better value `binwidth`.\n\n\n\n\n\n\n\n\nggplot(data=meta, aes(x = Age, fill = Sex)) + geom_histogram(position = position_dodge(), binwidth=1) +\n  scale_fill_manual(values=c(clrs[6],clrs[7]))\n\n\n\n\n\n\n\n\nAs you can see, there are more males than females, the majority of samples are from pups (age = 0) and from mid-ages (8-12 years old). Moreover, some individuals have been sampled repeatedly across their lifetime (e.g. sampled twice or three times).",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Probe filtering</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/1_filtering.html#load-idat-data",
+    "href": "qmd/1_filtering.html#load-idat-data",
+    "title": "2  Probe filtering",
+    "section": "3.2 Load IDAT data",
+    "text": "3.2 Load IDAT data\nThe probe data are stored in IDAT format. The easiest package to process this data format is SeSaMe. Each datapoint is associated with a beta value (beta = 1 = fully methylated, beta = 0 = fully unmethylated) and a p-value. The p-value indicates whether the beta value / reading is reliable. A p-value above is 0.01 is usually considered unreliable (conservative) and if you want to retain more data, you can use a p-value threshold of 0.05.\nAs beta values with high (&gt; 0.01) p-values are unreliable, we have to mask these beta values (i.e. convert to NA). To do so, we import both the unmasked beta values and the p-values for each probe:sample combination.\n\nidat_dir &lt;- \"../data/IDATs\"  # prefix / directory for all IDAT files (unfiltered)\nallprobes &lt;- read.csv(file=\"../data/chip/AllMammalMethyl_A1.sesame.csv\") # this is the data from the consortium for the probes\n\nbetas_unmasked &lt;- openSesame(idat_dir, platform = \"Mammal40\", prep=\"S\", func=getBetas, BPPARAM = BiocParallel::MulticoreParam(2)) \n# this openSesame function retrieves the betas from the IDAT files, using the Mammal40k array\n\npvals &lt;- openSesame(idat_dir, platform = \"Mammal40\", prep=\"S\", func=pOOBAH, return.pval=TRUE, BPPARAM = BiocParallel::MulticoreParam(2)) \n# this openSesame function uses the pOOBAH function to retrieve the p-values. To make sure the p-values (and not the beta values) get output, we toggle 'return.pval' to TRUE.\n\n# manually mask beta values with a p-value of &gt; 0.01\n\n# check they are aligned: rownames are in the same order\nstopifnot(all(rownames(betas_unmasked) == rownames(pvals)))\nstopifnot(all(colnames(betas_unmasked) == colnames(pvals))) # check successful\n\n# replace beta values where p &gt; 0.01 \nbetas &lt;- betas_unmasked\nbetas[pvals &gt; 0.01] &lt;- NA\n\n# add metadata #\n\n## rename the columns of the beta matrix with sample ID instead of the chip position\n\nmap &lt;- setNames(meta$SID, meta$ExtBasename)\n\ncolumns &lt;- colnames(betas)\ncolumns_new &lt;- ifelse(columns %in% names(map), map[columns], columns)\ncolnames(betas) &lt;- columns_new\n\n# same with pvals\n\ncolumns &lt;- colnames(pvals)\ncolumns_new &lt;- ifelse(columns %in% names(map), map[columns], columns)\ncolnames(pvals) &lt;- columns_new\npvals &lt;- as.data.frame(pvals)",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Probe filtering</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/1_filtering.html#remove-recaptures",
+    "href": "qmd/1_filtering.html#remove-recaptures",
+    "title": "2  Probe filtering",
+    "section": "3.3 Remove recaptures",
+    "text": "3.3 Remove recaptures\nAs we saw above, we have repeated data from the same individual across its lifetime. As it is difficult to account for such non-independence of samples (i.e. methylation differences might be unrelated to age but specific to an individual due to shared parental environment and/or genetic effects).\nTherefore, we remove the recaptures. We retain the individuals of the oldest age as this age category is least represented in the data.\n\n# for the 5 repeated individuals, keep the oldest one\nbetas &lt;- as.data.frame(betas)\n\nexclude_ids &lt;- meta[,c(\"SID\", \"ID\", \"Age\")] %&gt;% group_by(ID) %&gt;% slice_max(order_by = Age, n = 1) %&gt;% ungroup() #include the oldest samples\n\ndrop_ids &lt;- meta$SID[meta$SID %!in% exclude_ids$SID] #\"AGM16055\" \"AGM16006\" \"AGP07053\" \"AGM06119\" \"AGP96041\" \"AGM09002\" \"AGP07471\" \"AGP98003\" \"AGM03104\"\n\nbetas &lt;- betas %&gt;%\n  select(-all_of(drop_ids))\n\npvals &lt;- pvals %&gt;%\n  select(-all_of(drop_ids))\n\nAt this stage, we have 38607 probes and 135 samples in the dataset.\n\n3.3.1 Remove probes\nNot all probes perform equally well: although the clock is generic for mammalian species, not all are expected to perform well because they might not map well in the focal species. Therefore, we want to remove probes that are unreliable for some reason.\n\n3.3.1.1 Manifest\nFirst, we remove the probes that are not included in the consortium’s manifest. These are probes that are included in the array as controls.\n\nmanifest &lt;- read.csv(file=\"data/chip/HorvathMammal40.CanonicalManifest.3.2019.sesame.csv\") \n#downloaded from https://github.com/shorvath/MammalianMethylationConsortium/tree/main/Manifests%20and%20R%20packages/mammal40%20manifests\n\nbetas &lt;- tibble::rownames_to_column(betas, var = \"Probe_ID\")\npvals &lt;- tibble::rownames_to_column(pvals, var = \"Probe_ID\")\n\nbetas_mani &lt;- subset(betas, Probe_ID %in% manifest$Probe_ID)\npvals_mani &lt;- subset(pvals, Probe_ID %in% manifest$Probe_ID)\n\n\n\n3.3.1.2 Align to reference genome\n\npacman::p_load(QuasR)\n#refgenome &lt;- \"data/refgenome/arcgaz_anc_h1.fa\"\n\n#system(\"samtools faidx data/refgenome/arcgaz_anc_h1.fa\")\n\n#manifest_probes &lt;- read.csv(\"data/chip/AllMammalMethyl_A1.sesame.csv\")\n#alignment &lt;- qAlign(manifest, genome = refgenome, bisulfite = \"undir\", alignmentParameter = \"-k 2 --strata --best -v 3\")\n\n\n\n3.3.1.3 Failing probes\nNext, we exclude probes that fail in more than 10% of all samples.\n\n# create a column that sums the number of samples that have failed (p &gt; 0.01)\n# if a beta value has failed because of p-value or because of other reasons, it will be NA. this will be used to identify a 'failed' probe\n\nbetas_mani &lt;- betas_mani %&gt;% mutate(perc_failed = rowSums(is.na(across(c(2:ncol(betas_mani))))) / # first count the number of samples that are above 0.01 (failed) and are therefore coded as NA\n                                      (ncol(betas_mani)-1)*100) # divided by the total number of columns \n\nbetas_probefilter &lt;- subset(betas_mani, perc_failed &lt; 10) # only keep those that fail in less than 10% of samples, if 5% were the threshold we'd lose a lot (down to 19k, now 24k\n\n#23,050 probes at this stage\n\n\n\n\n3.3.2 Remove failing samples\nSimilarly, some samples might fail due to unknown reasons. This could be due to a poor quality or inadequate quantity of DNA, for example. We therefore next exclude samples that have failed in more than 30% of the probes, using a similar approach to above\n\n#### exclude samples that have &gt;30% failed probes ####\nbetas_probefilter_t &lt;- t(betas_probefilter[,-ncol(betas_probefilter)]) #transpose\n\ncolnames(betas_probefilter_t) &lt;- betas_probefilter_t[1,] #probe names as col names\n\nbetas_probefilter_t &lt;- as.data.frame(betas_probefilter_t[-1,])\n\nbetas_probefilter_t[,c(1:ncol(betas_probefilter_t))] &lt;- lapply(betas_probefilter_t[,c(1:ncol(betas_probefilter_t))], as.numeric) #all numbers are characters, make numeric\n\nbetas_probefilter_t &lt;- betas_probefilter_t %&gt;% mutate(perc_failed = rowSums(is.na(across(c(1:ncol(betas_probefilter_t))))) / # first count the number of samples that are above 0.01 (failed)\n                                              (ncol(betas_probefilter_t)-1)*100) # divided by the total number of columns \n\nbetas_samplefilter &lt;- subset(betas_probefilter_t, perc_failed &lt;= 30) # only keep samples with &lt; 30% failed probes\n\nexcluded_samples &lt;- rownames(subset(betas_probefilter_t, perc_failed &gt; 30)) \n\n# only keep samples with &lt; 30% failed probes\n#\"AGM19045\" \"AGF94081\" \"AGP02098\" \"AGF94042\"\n\nbetas_filtered &lt;- t(betas_samplefilter[,-c(ncol(betas_samplefilter))]) #transpose back (each row is a prob, each col is a sample)\n\nbetas_filtered &lt;- tibble::rownames_to_column(as.data.frame(betas_filtered), var = \"Probe_ID\")\n\nAfter all these filtering steps, we end up with 24551 probes and 131 samples.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>Probe filtering</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/2_exploration.html",
+    "href": "qmd/2_exploration.html",
+    "title": "3  Data exploration",
+    "section": "",
+    "text": "4 Data exploration\nHere we will explore the methylation data, look at distribution of beta values and the distribution of probes across the fur seal genome, and test which CpG sites are linked to age and sex differences.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Data exploration</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/2_exploration.html#make-beta-data-long",
+    "href": "qmd/2_exploration.html#make-beta-data-long",
+    "title": "3  Data exploration",
+    "section": "4.1 Make beta data long",
+    "text": "4.1 Make beta data long\nFirst, we reshape the filtered beta data to a long dataframe, where row is one datapoint and we have columns per sample and probes.\n\n# do manual: make a huge data frame that is long: one col for sample, one for probe, one for value (beta)\nbetas_long &lt;- betas_filtered %&gt;%\n  pivot_longer(\n  cols = -Probe_ID,          # everything except the probe column\n  names_to = \"SID\",\n  values_to = \"beta\"\n)\n\n# merge with metadata\nbetas_long &lt;- left_join(betas_long, meta, by = \"SID\")\nbetas_long &lt;- betas_long %&gt;% mutate(mval = log2(beta / (1 - beta)))",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Data exploration</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/2_exploration.html#test-batch-effects",
+    "href": "qmd/2_exploration.html#test-batch-effects",
+    "title": "3  Data exploration",
+    "section": "4.2 Test batch effects",
+    "text": "4.2 Test batch effects\n\n### build linear model to look at batch effects\n\n# 'Project' = batch\nlmerbatch &lt;- lmerTest::lmer(mval ~ Project + (1|SID) + (1|Probe_ID), data = betas_long) \n\n\npacman::p_load(tidyverse)\nload(file=\"../output/preprocess/lmer_batch_effect.RData\")\n# set theme\nsource(\"../scripts/theme_ggplot.R\")\n\nsummary(lmerbatch)\n\nWarning: package 'lme4' was built under R version 4.3.3\n\n\nLinear mixed model fit by REML. t-tests use Satterthwaite's method [\nlmerModLmerTest]\nFormula: mval ~ Project + (1 | SID) + (1 | Probe_ID)\n   Data: betas_long\n\nREML criterion at convergence: 3273704\n\nScaled residuals: \n     Min       1Q   Median       3Q      Max \n-13.9015  -0.4416   0.0144   0.4567  13.4617 \n\nRandom effects:\n Groups   Name        Variance Std.Dev.\n Probe_ID (Intercept) 5.1033   2.2590  \n SID      (Intercept) 0.0218   0.1476  \n Residual             0.1642   0.4052  \nNumber of obs: 2988408, groups:  Probe_ID, 23050; SID, 131\n\nFixed effects:\n             Estimate Std. Error        df t value Pr(&gt;|t|)   \n(Intercept)  -0.06082    0.02179 450.49622  -2.791  0.00548 **\nProjectP2    -0.03577    0.02717 128.99218  -1.317  0.19028   \n---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1\n\nCorrelation of Fixed Effects:\n          (Intr)\nProjectP2 -0.428\n\n\nThere appear to be no batch effects, although the samples are not equally distributed in terms of age and sex across the batches.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Data exploration</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/2_exploration.html#pca",
+    "href": "qmd/2_exploration.html#pca",
+    "title": "3  Data exploration",
+    "section": "4.3 PCA",
+    "text": "4.3 PCA\nPrincipal component analysis (PCA) can be used to identify potential outlier samples: those where methylation data really deviates from the population.\n\nload(file = \"../data/preprocessed/betas_filtered.RData\") # filtered beta\nload(file = \"../data/metadata_corrected.RData\")  # metadata\n\n#### PCA to identify sample outliers and to look for batch and sex effects ####\n\n# change dataframe to matrix (exluding probe names)\nD &lt;- betas_filtered[, -1]                   \nD &lt;- as.data.frame(lapply(D, as.numeric))       \nD &lt;- as.matrix(D)\n\n# to conduct the PCA, we will only include probes that do not contain any NAs \n# and those with variance &gt; 0\n\n# only include probes with complete data\nkeep_noNA &lt;- rowSums(is.na(D)) == 0              \nD &lt;- D[keep_noNA, drop = FALSE,]\n\n# only keep those with variance &gt; 0\nkeep_var  &lt;- apply(D, 1, var) &gt; 0              \nD &lt;- D[keep_var, drop = FALSE,]\n\n# the PCA will be conducted to identify outlier SAMPLES, therefore the\n# columns need to be the probes and the rows the sample IDs (i.e. transpose the matrix with t())\npca &lt;- prcomp(t(D), scale. = TRUE) \n\n# plot PC1 and PC2\nggplot() + geom_point(aes(x=pca$x[,1],y=pca$x[,2]), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot\n\n# get eigenvalues and percentage explained\npacman::p_load(factoextra)\nfviz_eig(pca)\n\nWarning in geom_bar(stat = \"identity\", fill = barfill, color = barcolor, :\nIgnoring empty aesthetic: `width`.\n\n\n\n\n\n\n\n\nexpl &lt;- (pca$sdev^2 / sum(pca$sdev^2)) * 100\ncat(\"Explained variance: PC1 =\", round(expl[1],1), \"%; PC2 =\", \n    round(expl[2],1), \"%\\n\") # Explained variance: PC1 = 27.3 %; PC2 = 14.2 %\n\nExplained variance: PC1 = 27.3 %; PC2 = 14.2 %\n\n# merge with metadata to colour\npca_data &lt;- (data.frame(PC1 = pca$x[,1],\n                        PC2 = pca$x[,2]))\npca_data &lt;- tibble::rownames_to_column(pca_data, var = \"SID\")\npca_data &lt;- left_join(pca_data, meta, by = \"SID\")\n\n# plot by different things\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Sex), size = 3, ) + \n  labs(x = \"PC1\", y = \"PC2\") + scale_color_manual(values=c(clrs[6],clrs[7]))-&gt; pca_plot_sex\npca_plot_sex\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Project), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_batch\npca_plot_batch\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Age), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_age\npca_plot_age # pc2 already seems to capture age variance\n\n\n\n\n\n\n\nggplot(pca_data) + geom_point(aes(x=PC1,y=PC2, col = Concentration), size = 3) + \n  labs(x = \"PC1\", y = \"PC2\") -&gt; pca_plot_conc\npca_plot_conc\n\n\n\n\n\n\n\n# identify outliers - none\nscores &lt;- pca$x[, 1:2]\nz &lt;- scale(scores)           # standardize PC1 and PC2\ndist2d &lt;- sqrt(rowSums(z^2))                      \nthr &lt;- mean(dist2d) + 3*sd(dist2d)   # threshold 3 SD\noutliers &lt;- names(dist2d)[dist2d &gt; thr]\n\ncat(\"Possible outliers (&gt;3 SD on PC1–PC2):\\n\") #NULL\n\nPossible outliers (&gt;3 SD on PC1–PC2):\n\nprint(outliers)\n\ncharacter(0)\n\n\nNo outliers were identified\n\n4.3.1 Hierarchical clustering\nAnother method to identify outliers is through hierarchical clustering.\n\nmat &lt;- betas_filtered[, -1]                   \nmat &lt;- as.data.frame(lapply(mat, as.numeric))       \nmat &lt;- as.matrix(mat)\n\n# distance = 1 - correlation\ndist_matrix &lt;- as.dist(1 - cor(mat, use = \"pairwise.complete.obs\"))\n\n# clustering\nhc &lt;- hclust(dist_matrix, method = \"average\")\n\n# plot\nplot(hc, main = \"\",\n     xlab = \"\", sub = \"\", cex = 0.7)\nabline(h = 0.8, col = \"red\", lwd = 2)  # threshold 0.8\n\n\n\n\n\n\n\nclusters &lt;- cutree(hc, h = 0.8)\n\nmain_cluster &lt;- which.max(table(clusters))\n\n# Samples that are not in the main cluster (good samples should appear in one big cluster)\noutliers &lt;- names(clusters[clusters != main_cluster]) #0\nprint(outliers)\n\ncharacter(0)\n\n\nAgain, no outliers were identified.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>Data exploration</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/3_sex_age_effect.html",
+    "href": "qmd/3_sex_age_effect.html",
+    "title": "4  Test sex and age effects",
+    "section": "",
+    "text": "5 Testing for sex and age effects\nCpG sites may differ in their methylation due to biological sex and age effects. To explore this potential, we build linear models per CpG site / probe to quantify how methylation differs among sexes and ages, and to identify whether there are interactions between sex and age.\n\n#### exploration with lmers ####\nlist_betas &lt;- betas_long %&gt;% group_split(Probe_ID)\n\n## load function that tests for age and sex effects\n### run the model in parallel per CpG site (list item)\nsource(\"../scripts/2b_function_modelpercpg.R\") \n\n# this builds three models: \n# m_value ~ age\n# m_value ~ sex\n# m_value ~ age*sex\n# and returns the model outputs\n\nout_lmer_raw &lt;- parallel::mclapply(list_betas, function_model_lmer, mc.cores=8) \n\nout_lmer &lt;- do.call(rbind.data.frame, out_lmer_raw)\n\nout_lmer[,c(2:ncol(out_lmer))] &lt;- lapply(out_lmer[,c(2:ncol(out_lmer))], as.numeric)\n\n\nload(file = \"../output/preprocess/lmer_out.RData\")\n\n### make volcano plots\n\n# first adjust for multiple testing with FDR\nout_lmer$age_qval &lt;- p.adjust(out_lmer$age_pval, method=\"fdr\", n = nrow(out_lmer))\nout_lmer$sex_qval &lt;- p.adjust(out_lmer$sex_pval, method=\"fdr\", n = nrow(out_lmer))\nout_lmer$inter_qval &lt;- p.adjust(out_lmer$inter_pval, method=\"fdr\", n = nrow(out_lmer))\n\nout_lmer$sex_qval_inter &lt;- p.adjust(out_lmer$sex_pval_inter, method=\"fdr\", n = nrow(out_lmer))\nout_lmer$age_qval_inter &lt;- p.adjust(out_lmer$age_pval_inter, method=\"fdr\", n = nrow(out_lmer))\n\n# make variable that indicates whether it was significant (qval &lt; 0.05)\nout_lmer &lt;- out_lmer %&gt;% mutate(sig_age = case_when(age_qval &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"),\n                                sig_sex = case_when(sex_qval &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"),\n                                sig_age_inter = case_when(age_qval_inter &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"),\n                                sig_sex_inter = case_when(sex_qval_inter &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"),\n                                sig_inter = case_when(inter_qval &lt; 0.05 ~ \"sig\", TRUE ~ \"nonsig\"))\n\n\n# make volcano plots\nggplot(out_lmer, aes(x = age_estimate, y = -log10(as.numeric(age_pval)))) + \n  geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_age))) +\n  labs(x = expression(\"Age estimate\"), y = \"-log10(p-value)\") +\n  scale_color_manual(values=c(clrs[1], clrs[2])) +\n   theme(legend.position=\"none\") -&gt; volcano_age\n\nvolcano_age\n\n\n\n\n\n\n\nggplot(out_lmer, aes(x = sex_estimate, y = -log10(as.numeric(sex_pval)))) + \n  geom_point(size=4, alpha=0.5, aes(col = as.factor(sig_sex))) +\n  labs(x = expression(\"Sex estimate\"), y = \"-log10(p-value)\") +\n  scale_color_manual(values=c(clrs[1], clrs[2])) +\n  theme(legend.position=\"none\") -&gt; volcano_sex\n\nvolcano_sex\n\n\n\n\n\n\n\n# how many are significant?\nsummary(as.factor(out_lmer$sig_age))\n\nnonsig    sig \n 11165  11885 \n\nsummary(as.factor(out_lmer$sig_sex))\n\nnonsig    sig \n 15511   7539 \n\nsummary(as.factor(out_lmer$sig_inter))\n\nnonsig    sig \n 20455   2595 \n\n# some examples of raw plots\nggplot(subset(betas_long, Probe_ID == \"cg12206159\"),\n       aes(x = Age, y = beta, col = Sex)) + \n  geom_point(size=3) + geom_smooth() + \n  scale_colour_manual(values = c(clrs[6], clrs[7])) +\n  labs(x = \"Age\", y = \"Beta value\") # most sig interaction\n\n`geom_smooth()` using method = 'loess' and formula = 'y ~ x'\n\n\nWarning: Removed 6 rows containing non-finite outside the scale range\n(`stat_smooth()`).\n\n\nWarning: Removed 6 rows containing missing values or values outside the scale range\n(`geom_point()`).\n\n\n\n\n\n\n\n\nggplot(subset(betas_long, Probe_ID == \"cg05977669\"),\n       aes(x = Age, y = beta, col = Sex)) + \n  geom_point(size=3) + geom_smooth() + \n  scale_colour_manual(values = c(clrs[6], clrs[7])) +\n  labs(x = \"Age\", y = \"Beta value\") # most sig age effect\n\n`geom_smooth()` using method = 'loess' and formula = 'y ~ x'\n\n\n\n\n\n\n\n\nggplot(subset(betas_long, Probe_ID == \"cg21329721\"),\n       aes(x = Age, y = beta, col = Sex)) + \n  geom_point(size=3) + geom_smooth() + \n  scale_colour_manual(values = c(clrs[6], clrs[7])) +\n  labs(x = \"Age\", y = \"Beta value\") # most sig sex effect\n\n`geom_smooth()` using method = 'loess' and formula = 'y ~ x'\n\n\nWarning: Removed 9 rows containing non-finite outside the scale range\n(`stat_smooth()`).\n\n\nWarning: Removed 9 rows containing missing values or values outside the scale range\n(`geom_point()`).\n\n\n\n\n\n\n\n\n### pre-selection ####\n\n# optional: pre-select CpGs by variance (e.g. only use most variable or age-associated probes)\n\nage_cpgs &lt;- subset(out_lmer, sig_age == \"sig\") #11,764 cpgs\nage_cpgs &lt;- age_cpgs %&gt;% select(probe_id)\n\nAs we can see, a large proportion of probes is affected by sex and the interaction between sex and age. More specifically, 51.56% of samples were affected by age, 32.71% of samples were affected by sex, and 11.26% of CpG sites had a significant interaction of age and sex.\nIt therefore appears that biological ageing is different among the sexes.\nThere are different ways to deal with this in the epigenetic clock:\n\nOption 1: run the models on the residuals of methylation ~ sex which accounts for sex-specific intercepts, but not for interactions\nOption 2: include sex as a fixed effect in the model by including it as a penalising factor, but this does not account for CpG-specific patterns\nOption 3: build separate epigenetic clocks",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>Test sex and age effects</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html",
+    "href": "qmd/4_build_clock.html",
+    "title": "5  Build clock",
+    "section": "",
+    "text": "6 Building the epigenetic clock\nHere we build the epigenetic clock using nested cross-validation.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#background",
+    "href": "qmd/4_build_clock.html#background",
+    "title": "5  Build clock",
+    "section": "6.1 Background",
+    "text": "6.1 Background\nThe goal for building an epigenetic clock is to select a subset of CpG sites that are predictive of age. To do so, a model will be built and two hyperparameters need to be defined which tune what CpG sites to select, which will ultimately define model performance and accuracy. These two hyperparameters are alpha and lambda.\n\n6.1.1 Alpha\nThere are two approaches that can be used to regulate the process of selecting CpG sites:\n\nLASSO: this produces a model that selects few CpG sites: if CpG sites are correlated it will only select the most predictive ones, and it is strict in its penalty. The alpha parameter in the model will be set to 1 to apply LASSO\nRidge: in this approach, many features (CpG sites) are retained, but their effect sizes get reduced (shrunk coefficients). In other words, the ridge penalty shrinks the coefficients of correlated predictors towards each other. For ridge, alpha = 0. This results in higher stability.\n\nLASSO and Ridge are two types of penalties that can be given to the epigenetic clock. 𝛼=1 is lasso regression and 𝛼=0 is ridge regression. Commonly, alpha will be set between 0 - 1 in an “elastic net” model to make a compromise: an intermediate value mixes LASSO and ridge, and thus balances sparsity with stability.\nWhat is important is that the cv.glmnet function only internally cross-validates lambda, not alpha. Commonly, users iterate over different values of alpha and run cv.glmnet multiple times for different alpha values. However, the vignette for glmnet shows an example how you can use the foldid argument to select which observation is assigned to each fold. I think (but not sure) this is critical: if you use different folds for different sets of alpha, your results will be more difficult to compare as you cannot distinguish whether model performance differs due to different folds (different internal training:testing datasets) or due to different alphas.\n\n\n6.1.2 Lambda\nIn addition, the lambda parameter needs to be defined which determines the strength of regularization i.e. how strong the penalty is. Large lambdas indicate strong shrinkage: many coefficients will be put to 0, whereas a lower lambda will keep more coefficients and you will have a larger set of CpG sites used to build the model.\ncv.glmnet gives two recommended choices for lambda: lambda.min which has the lowest minimum cross-validated error (more CpGs, higher accuracy, more risk of overfitting) and lambda.1se which is the largest lambda within 1SE of the minimum error, which results in a simpler, smaller clock which could be less accurate.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#hyperparameter-tuning",
+    "href": "qmd/4_build_clock.html#hyperparameter-tuning",
+    "title": "5  Build clock",
+    "section": "6.2 Hyperparameter tuning",
+    "text": "6.2 Hyperparameter tuning\nCommonly, you try to choose the best combination of alpha and lambda that results in the most predictive epigenetic clock (i.e. best correlation between epigenetic and chronological age, lowest residuals). You do this by iterating over different values of alpha and lambda, and by then comparing the model performance metrics. This is what cv.glmnet does, it tries many different values of lambda and alpha, for each value it fits the elastic-net model on part of the data, predicts the left-out samples and measures prediction error, and repeats this for all lambda values and chooses the lambda with the lowest prediction error. This is ‘internal cross validation’ - to choose the best hyperparameters. However, it will not give to ‘external cross-validation’ i.e. MSE, R2, etc.\nTo test how well the model performs (externally), you need to split your data into a training and testing dataset. One way to do this is only once: you split into e.g. 70:30 testing:training data, estimate the coefficients (i.e. which CpG sites contribute to the model and how much) and measure performance based on the subset of the data that you excluded (holdout set). However, this approach is prone to bias, especially in smaller datasets. In other words, the model will be very dependent on which samples were included in the testing dataset.\nOne way to overcome this barrier is by using leave-one-out-cross-validation (LOOCV): you check how the model keeps performing when you leave one sample out of the testing dataset, iteratively over all samples. This is done on a fixed CpG model, and only done to estimate the unbiased prediction error. This means that optimising which CpG sites are selected is not what LOOCV is built for - CpG sites are chosen once. To ensure the CpG site selection is done unbiased and reliably, you could use a more optimal way by performing nested cross validation (nested CV).",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#nested-cv",
+    "href": "qmd/4_build_clock.html#nested-cv",
+    "title": "5  Build clock",
+    "section": "6.3 Nested CV",
+    "text": "6.3 Nested CV\nIn a nested CV approach, you have two loops: an outer and an inner loop. In the outer loops, you iterate over different training and testing datasets. In the inner loop, you try different alphas and lambdas on the training data and for each loop, you pick the best alpha and lambda. Within the inner loop, you then evaluate on the outer held-out fold - data that wasn’t used to tune the clock - and evaluate its performance. You then get 10 unbiased performance estimates. By looking at the mean or median lambda/alpha values, you can then build a final model using all data which is used to build the final set of coefficients (but NOT to evaluate the model).",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#data-imputation",
+    "href": "qmd/4_build_clock.html#data-imputation",
+    "title": "5  Build clock",
+    "section": "6.4 Data imputation",
+    "text": "6.4 Data imputation\nglmnet cannot handle NAs, so either data points with NA’s need to be removed (can cause big data loss) or you impute the data. Commonly, you would replace NAs with the mean beta value for that probe. However, it is critical to base this imputed value on the training dataset only to avoid leakage. This therefore needs to be done within each outer loop when applying nested CV",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#feature-selection",
+    "href": "qmd/4_build_clock.html#feature-selection",
+    "title": "5  Build clock",
+    "section": "6.5 Feature selection",
+    "text": "6.5 Feature selection\nTo optimise model performance and to make it easier to select relevant CpG sites, you can use feature selection. You can build a model that assesses whether a CpG site is linked to age (e.g. lm(methylation ~ age)) and only include age-sensitive CpG sites when building the model. Again, it is critical to do this based on the training dataset only, so this needs to be done within each outer loop.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#sex-specificity",
+    "href": "qmd/4_build_clock.html#sex-specificity",
+    "title": "5  Build clock",
+    "section": "6.6 Sex-specificity",
+    "text": "6.6 Sex-specificity\nAs seen in the previous chapter, many CpG sites in the fur seal data set are sex-specific and sex might even interact with age. The easiest way to account for this variance is by building a sex-specific epigenetic clock.\nTo do within the function: impute, pre-select age-sensitive CpGs only (feature selection)",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#repeated-samples",
+    "href": "qmd/4_build_clock.html#repeated-samples",
+    "title": "5  Build clock",
+    "section": "6.7 Repeated samples",
+    "text": "6.7 Repeated samples\nQuick note on repeated samples: as seen in the data filtering step, there are samples from the same individuals over time. This cannot be used as training:testing as it will inflate the model. These samples can therefore only be used descriptively.",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#avoiding-data-leakage",
+    "href": "qmd/4_build_clock.html#avoiding-data-leakage",
+    "title": "5  Build clock",
+    "section": "6.8 Avoiding data leakage",
+    "text": "6.8 Avoiding data leakage\nEven though epigenetic clock models do it, you should not use the full dataset to tune hyperparameters. For example, people use the full dataset to tune alpha and lambda, and then use these optimal values to train the full model and perform LOOCV. This is NOT what should be done according to machine learning, as it means that all samples contributed to developing the model and therefore it is not an independent assessment of its performance. In a true LOOCV, the tuning is not affected by the left-out sample. The model has indirectly ‘seen’ every sample before predicting it, leading to overly optimistic error estimates (known as “double-dipping” or “data leakage via pre-tuning”).\nIdeally, you perform nested cross-validation where each outer loop holds out a sample or fold for final performance evaluation, and the inner loop tunes hyperparameters only on the training folds. This way, the test sample plays no role in choosing hyperparameters and the performance estimates are not biased by this left-out sample or fold.\nhttps://jmlr.org/beta/papers/v11/cawley10a.html? -&gt; using the same data to tune hyperparameters and then estimate performance leads to optimistic bias and that performance estimates can be inflated when the model selection step isn’t isolated from performance evaluation. “Using the same data to tune and evaluate model performance leads to selection bias and optimistic performance estimates.”\nConsequence: the predictive procedure is still fine, the models do work well in practice, but the performance metrics (MAE/R2) are optimistic",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  },
+  {
+    "objectID": "qmd/4_build_clock.html#what-is-problematic",
+    "href": "qmd/4_build_clock.html#what-is-problematic",
+    "title": "5  Build clock",
+    "section": "6.9 What is problematic",
+    "text": "6.9 What is problematic\nLOOCV is done before hyperparameter tuning Optimal alpha’s are tested using different folds Paper on LOOCV https://jmlr.org/papers/volume11/cawley10a/cawley10a.pdf https://www.researchgate.net/profile/Daniel-Berrar/publication/324701535_Cross-Validation/links/5cb4209c92851c8d22ec4349/Cross-Validation.pdf\nTutorial on nested CV https://machinelearningmastery.com/nested-cross-validation-for-machine-learning-with-python/\n\n# to iterate over alpha's\n# foldid &lt;- sample(1:10, size = length(y), replace = TRUE)\n# cv1  &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 1)\n# cv.5 &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 0.5)\n# cv0  &lt;- cv.glmnet(x, y, foldid = foldid, alpha = 0)",
+    "crumbs": [
+      "<span class='chapter-number'>5</span>  <span class='chapter-title'>Build clock</span>"
+    ]
+  }
+]

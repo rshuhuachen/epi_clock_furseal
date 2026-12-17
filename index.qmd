@@ -1,0 +1,7 @@
+---
+title: "Fur seal epigenetic clock"
+format: html
+editor: visual
+---
+
+On this webpage, you will find all the code used to generate the epigenetic clock for the Antarctic fur seal.

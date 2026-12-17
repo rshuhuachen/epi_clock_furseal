@@ -1,0 +1,27 @@
+Building DAG of jobs...
+Using shell: /bin/bash
+Provided cores: 5
+Rules claiming more threads will be scaled down.
+Job stats:
+job                   count
+------------------  -------
+all                       1
+run_bayes_male_all        1
+total                     2
+
+Select jobs to execute...
+
+[Fri Sep 18 15:44:17 2026]
+rule run_bayes_male_all:
+    input: scripts/12_c_bayes_male_models_combined.R
+    output: output/fitness/bayes_male_combined.RData
+    log: logs/bayesmodel_male_combined.log
+    jobid: 1
+    reason: Missing output files: output/fitness/bayes_male_combined.RData
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=/tmp
+
+RuleException in rule run_bayes_male_all in file /vol/cluster-data/rchen/git/epi_clock_furseal/scripts/snakefile_models_male, line 44:
+AttributeError: 'Wildcards' object has no attribute 'par', when formatting the following:
+
+        Rscript --vanilla {input.rscript} {wildcards.par} {output.model} {params.iter} {params.burn} {params.thin} &> {log}
+        

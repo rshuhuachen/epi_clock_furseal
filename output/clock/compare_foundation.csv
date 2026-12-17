@@ -1,0 +1,13 @@
+clock,what,value
+Pinniped blood,MAE,28.5364240640319
+Pinniped blood,RSME,28.6889456595624
+Pinniped blood,cor,0.777086097998134
+Seal blood,MAE,13.7847115701273
+Seal blood,RSME,15.2612052962268
+Seal blood,cor,0.1976952216053
+Pinniped blood skin,MAE,7.93590010811216
+Pinniped blood skin,RSME,8.90195967238758
+Pinniped blood skin,cor,0.685877299915913
+Seal blood skin,MAE,15.5296180844144
+Seal blood skin,RSME,16.9828025158556
+Seal blood skin,cor,0.598009353179821

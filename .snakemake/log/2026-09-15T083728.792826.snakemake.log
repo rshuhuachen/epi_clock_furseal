@@ -1,0 +1,95 @@
+Building DAG of jobs...
+Using shell: /bin/bash
+Provided cores: 8
+Rules claiming more threads will be scaled down.
+Job stats:
+job               count
+--------------  -------
+all                   1
+run_bayes_male        5
+total                 6
+
+Select jobs to execute...
+
+[Tue Sep 15 08:37:29 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_days_before.RData
+    log: logs/bayesmodel_male_days_before.log
+    jobid: 1
+    reason: Missing output files: output/fitness/bayes_male_days_before.RData
+    wildcards: par=days_before
+    resources: tmpdir=/tmp
+
+
+[Tue Sep 15 08:38:50 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_age_first_repro.RData
+    log: logs/bayesmodel_male_age_first_repro.log
+    jobid: 3
+    reason: Missing output files: output/fitness/bayes_male_age_first_repro.RData
+    wildcards: par=age_first_repro
+    resources: tmpdir=/tmp
+
+
+[Tue Sep 15 08:38:50 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_neighbours_before.RData
+    log: logs/bayesmodel_male_neighbours_before.log
+    jobid: 4
+    reason: Missing output files: output/fitness/bayes_male_neighbours_before.RData
+    wildcards: par=neighbours_before
+    resources: tmpdir=/tmp
+
+
+[Tue Sep 15 08:38:50 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_years_before.RData
+    log: logs/bayesmodel_male_years_before.log
+    jobid: 2
+    reason: Missing output files: output/fitness/bayes_male_years_before.RData
+    wildcards: par=years_before
+    resources: tmpdir=/tmp
+
+
+[Tue Sep 15 08:38:50 2026]
+rule run_bayes_male:
+    input: scripts/12_a_bayes_male_models.R
+    output: output/fitness/bayes_male_estrous_before.RData
+    log: logs/bayesmodel_male_estrous_before.log
+    jobid: 5
+    reason: Missing output files: output/fitness/bayes_male_estrous_before.RData
+    wildcards: par=estrous_before
+    resources: tmpdir=/tmp
+
+[Tue Sep 15 08:42:24 2026]
+Finished job 5.
+1 of 6 steps (17%) done
+[Tue Sep 15 08:42:27 2026]
+Finished job 1.
+2 of 6 steps (33%) done
+[Tue Sep 15 08:42:28 2026]
+Finished job 4.
+3 of 6 steps (50%) done
+[Tue Sep 15 08:42:32 2026]
+Finished job 3.
+4 of 6 steps (67%) done
+[Tue Sep 15 08:42:32 2026]
+Finished job 2.
+5 of 6 steps (83%) done
+Select jobs to execute...
+
+[Tue Sep 15 08:42:32 2026]
+localrule all:
+    input: scripts/12_a_bayes_male_models.R, output/fitness/bayes_male_days_before.RData, output/fitness/bayes_male_years_before.RData, output/fitness/bayes_male_age_first_repro.RData, output/fitness/bayes_male_neighbours_before.RData, output/fitness/bayes_male_estrous_before.RData
+    jobid: 0
+    reason: Input files updated by another job: output/fitness/bayes_male_years_before.RData, output/fitness/bayes_male_neighbours_before.RData, output/fitness/bayes_male_days_before.RData, output/fitness/bayes_male_estrous_before.RData, output/fitness/bayes_male_age_first_repro.RData
+    resources: tmpdir=/tmp
+
+[Tue Sep 15 08:42:32 2026]
+Finished job 0.
+6 of 6 steps (100%) done
+Complete log: .snakemake/log/2026-09-15T083728.792826.snakemake.log

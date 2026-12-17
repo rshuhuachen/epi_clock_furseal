@@ -1,1 +1,0 @@
-quasr -k 2 --strata --best -v 3 bisulfite="undir"

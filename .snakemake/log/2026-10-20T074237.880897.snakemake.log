@@ -1,0 +1,25 @@
+Building DAG of jobs...
+Using shell: /bin/bash
+Provided cores: 5
+Rules claiming more threads will be scaled down.
+Job stats:
+job                   count
+------------------  -------
+all                       1
+run_bayes_male_all        1
+total                     2
+
+Select jobs to execute...
+
+[Tue Oct 20 07:42:39 2026]
+rule run_bayes_male_all:
+    input: scripts/12_c_bayes_male_models_combined.R
+    output: output/fitness/bayes_male_combined.RData
+    log: logs/bayesmodel_male_combined.log
+    jobid: 1
+    reason: Updated input files: scripts/12_c_bayes_male_models_combined.R
+    resources: mem_mb=51200, mem_mib=48829, disk_mb=1000, disk_mib=954, tmpdir=/tmp
+
+
+        Rscript --vanilla scripts/12_c_bayes_male_models_combined.R output/fitness/bayes_male_combined.RData 1000000 500000 1000 &> logs/bayesmodel_male_combined.log
+        
